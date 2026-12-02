@@ -1,0 +1,1 @@
+ALTER TABLE "AccessArea" ADD COLUMN "eventExtras" BOOLEAN NOT NULL DEFAULT false;

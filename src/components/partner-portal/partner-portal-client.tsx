@@ -22,6 +22,7 @@ import {
   billableGuests,
   blocksOnDay,
   DOCUMENT_KIND_LABEL,
+  extraGroups,
   extraLineCents,
   formatEuro,
   formatEventDay,
@@ -308,7 +309,7 @@ function SkylineArt() {
 }
 
 function hasVenueInfo(v: VenueOption, extras: ExtraOption[]): boolean {
-  return v.pricePerPersonCents != null || (v.included?.length ?? 0) > 0 || (v.terms?.length ?? 0) > 0 || extras.some((x) => x.areaId === v.id);
+  return v.pricePerPersonCents != null || (v.included?.length ?? 0) > 0 || (v.terms?.length ?? 0) > 0 || extras.some((x) => x.areaId === v.id || !!x.group);
 }
 
 /**
@@ -327,7 +328,7 @@ function VenueInfoCard({ venues, extras }: { venues: VenueOption[]; extras: Extr
       </CardHeader>
       <CardContent className="space-y-6">
         {list.map((v) => {
-          const own = extras.filter((x) => x.areaId === v.id);
+          const groups = extraGroups(extras, v.id);
           return (
             <section key={v.id} className="space-y-4" aria-label={v.name}>
               {list.length > 1 && <h3 className="text-base font-semibold">{v.name}</h3>}
@@ -364,19 +365,24 @@ function VenueInfoCard({ venues, extras }: { venues: VenueOption[]; extras: Extr
                 </div>
               )}
 
-              {own.length > 0 && (
+              {groups.length > 0 && (
                 <div className="space-y-2">
                   <SectionHeading title="Zusatzleistungen" description="Wählt ihr beim Eintragen mit aus." />
-                  <div className="glass-tile divide-y divide-border">
-                    {own.map((x) => (
-                      <div key={x.id} className="px-3 py-2.5 text-sm">
-                        <p className="font-medium">{x.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatExtraPrice(x)}{x.description ? ` · ${x.description}` : ""}
-                        </p>
+                  {groups.map((g) => (
+                    <div key={g.title ?? "raum"} className="space-y-1.5">
+                      {groups.length > 1 && <p className="text-xs font-medium text-muted-foreground">{g.title ?? v.name}</p>}
+                      <div className="glass-tile divide-y divide-border">
+                        {g.items.map((x) => (
+                          <div key={x.id} className="px-3 py-2.5 text-sm">
+                            <p className="font-medium">{x.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatExtraPrice(x)}{x.description ? ` · ${x.description}` : ""}
+                            </p>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               )}
 

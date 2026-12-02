@@ -4,10 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { Header } from "@/components/layout/header";
 import { isTenantAdminRole } from "@/lib/api-auth";
 import { addCalendarDays, berlinYmd } from "@/lib/berlin-day";
-import { eventInclude, loadVenues, serializeEventForAdmin, serializeVenue } from "@/lib/venue-events";
+import { eventInclude, extraOptionSelect, loadVenues, serializeEventForAdmin, serializeExtraOption, serializeVenue } from "@/lib/venue-events";
 import { VenueEventsBoard } from "@/components/veranstaltungen/venue-events-board";
 import { VeranstaltungenTabs } from "@/components/veranstaltungen/veranstaltungen-tabs";
-import type { VenueExtraUnit } from "@/lib/venue-event-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +28,7 @@ export default async function VeranstaltungenPage({ searchParams }: { searchPara
     prisma.eventPartner.findMany({ where: { accountId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.venueExtra.findMany({
       where: { accountId },
-      select: { id: true, areaId: true, name: true, description: true, priceCents: true, unit: true, priceOnRequest: true, active: true },
+      select: { ...extraOptionSelect, active: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
     prisma.venueEvent.findMany({
@@ -49,7 +48,7 @@ export default async function VeranstaltungenPage({ searchParams }: { searchPara
         <VenueEventsBoard
           venues={venues.map(serializeVenue)}
           partners={partners}
-          extras={extras.map((x) => ({ ...x, unit: x.unit as VenueExtraUnit }))}
+          extras={extras.map(serializeExtraOption)}
           events={events.map(serializeEventForAdmin)}
           isAdmin={isAdmin}
           openId={openId}

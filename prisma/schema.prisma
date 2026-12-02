@@ -838,6 +838,9 @@ model AccessArea {
   eventIncluded      String?
   /// Bedingungen fuer den Partnerzugang, eine Zeile je Punkt.
   eventTerms         String?
+  /// Bereich mit Zusatzleistungen fuer alle Veranstaltungsraeume (z. B.
+  /// Strandbad: Freie Trauung), wird selbst nicht belegt.
+  eventExtras        Boolean            @default(false)
   venueEvents        VenueEvent[]
   venueExtras        VenueExtra[]
   accountId          Int

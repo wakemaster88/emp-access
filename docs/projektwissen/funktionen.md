@@ -716,6 +716,12 @@ Für die Rooftop Lounge und andere Räume, die für Feiern belegt werden.
   Kopf), beim Eintragen voraussichtliche Kosten (Raummiete plus
   Zusatzleistungen netto) und ein Hinweis, was am gewählten Tag schon belegt
   ist. Das Feld „Titel“ heißt jetzt „Anlass“.
+- Zusatzleistungen anderer Bereiche (02.12.2026): Unter Einstellungen ·
+  Zusatzleistungen „Bereich hinzufügen“ (z. B. Strandbad,
+  `AccessArea.eventExtras`). Dessen Leistungen (z. B. Freie Trauung je
+  Person) sind zu jedem Raum buchbar und erscheinen im Formular und im
+  Partnerzugang als eigene Gruppe. Der Bereich selbst wird nicht belegt;
+  entfernen geht erst, wenn er keine Leistungen mehr hat.
 - Rechte: Termine sehen und pflegen darf jedes Team-Konto; Räume, Preise,
   Partner-Links und Dokumente nur Admins.
 - Datenschutz: Beim Termin nur Titel, optional Veranstalter (Firma) und

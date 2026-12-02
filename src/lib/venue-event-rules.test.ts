@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   blocksOnDay,
+  extraGroups,
   describeChanges,
   eventInputSchema,
   eventTimes,
@@ -135,4 +136,19 @@ test("blocksOnDay: Tag selbst und Nacht vom Vortag", () => {
   ]);
   assert.deepEqual(blocksOnDay(rows, 1, "2027-03-01"), []);
   assert.equal(blocksOnDay(rows, 1, "2027-6-12").length, 0);
+});
+
+test("extraGroups: eigene Leistungen des Raums zuerst, dann Bereiche für alle Räume", () => {
+  const extras = [
+    { id: 1, areaId: 17, group: null },
+    { id: 2, areaId: 8, group: "Strandbad" },
+    { id: 3, areaId: 19, group: null },
+    { id: 4, areaId: 13, group: "Grillplatz" },
+    { id: 5, areaId: 8, group: "Strandbad" },
+  ];
+  assert.deepEqual(
+    extraGroups(extras, 17).map((g) => [g.title, g.items.map((x) => x.id)]),
+    [[null, [1]], ["Grillplatz", [4]], ["Strandbad", [2, 5]]],
+  );
+  assert.deepEqual(extraGroups(extras.filter((x) => !x.group), 8), []);
 });

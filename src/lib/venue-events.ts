@@ -79,6 +79,36 @@ export function serializeVenue(v: Awaited<ReturnType<typeof loadVenues>>[number]
 }
 export type VenueInfo = ReturnType<typeof serializeVenue>;
 
+/**
+ * Zusatzleistungen, die zu einem Raum gebucht werden koennen: die eigenen
+ * der Raeume plus die aus Bereichen fuer alle Raeume (z. B. Strandbad).
+ */
+export function bookableExtrasWhere(accountId: number, venueIds: number[]): Prisma.VenueExtraWhereInput {
+  return {
+    accountId,
+    OR: [{ areaId: { in: venueIds } }, { area: { eventExtras: true, eventVenue: false } }],
+  };
+}
+
+/** Felder einer Zusatzleistung fuer Formulare, mit dem Bereich fuer die Gruppe. */
+export const extraOptionSelect = {
+  id: true, areaId: true, name: true, description: true, priceCents: true, unit: true, priceOnRequest: true,
+  area: { select: { name: true, eventVenue: true, eventExtras: true } },
+} satisfies Prisma.VenueExtraSelect;
+
+/**
+ * Zusatzleistung fuer Formulare: `group` ist der Bereich, wenn sie fuer alle
+ * Raeume gilt (z. B. „Strandbad“), sonst null (gehoert zum Raum selbst).
+ */
+export function serializeExtraOption<T extends Prisma.VenueExtraGetPayload<{ select: typeof extraOptionSelect }>>(x: T) {
+  const { area, ...rest } = x;
+  return {
+    ...rest,
+    unit: x.unit as VenueExtraUnit,
+    group: area.eventExtras && !area.eventVenue ? area.name : null,
+  };
+}
+
 /** Volle Termin-Zeile mit allem, was die Ansichten brauchen. */
 export const eventInclude = {
   area: { select: { id: true, name: true } },
@@ -244,11 +274,11 @@ export async function saveEvent(opts: SaveOptions): Promise<SaveResult> {
     return { ok: false, status: 400, error: `In ${area.name} passen höchstens ${area.eventCapacity} Personen.` };
   }
 
-  // Zusatzleistungen des Raums; der Partner sieht nur aktive.
+  // Zusatzleistungen des Raums und der Bereiche fuer alle Raeume; der Partner sieht nur aktive.
   const extraIds = [...new Set(input.extras.map((x) => x.extraId))];
   const catalog = extraIds.length
     ? await prisma.venueExtra.findMany({
-        where: { accountId, areaId: area.id, id: { in: extraIds }, ...(partnerRules ? { active: true } : {}) },
+        where: { ...bookableExtrasWhere(accountId, [area.id]), id: { in: extraIds }, ...(partnerRules ? { active: true } : {}) },
       })
     : [];
   const byId = new Map(catalog.map((c) => [c.id, c]));

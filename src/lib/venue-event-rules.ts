@@ -109,6 +109,29 @@ export function formatExtraPrice(x: { unit: VenueExtraUnit; priceCents: number; 
   return x.priceOnRequest ? PRICE_ON_REQUEST_LABEL : `${formatEuro(x.priceCents)} ${UNIT_LABEL[x.unit]}`;
 }
 
+/**
+ * Zusatzleistungen fuer einen Raum in Gruppen: zuerst die eigenen des Raums
+ * (Titel null), dann je Bereich, der fuer alle Raeume anbietet (`group`,
+ * z. B. „Strandbad“), alphabetisch.
+ */
+export function extraGroups<T extends { areaId: number; group?: string | null }>(
+  extras: T[],
+  venueId: number,
+): Array<{ title: string | null; items: T[] }> {
+  const own = extras.filter((x) => x.areaId === venueId && !x.group);
+  const shared = new Map<string, T[]>();
+  for (const x of extras) {
+    if (!x.group) continue;
+    shared.set(x.group, [...(shared.get(x.group) ?? []), x]);
+  }
+  return [
+    ...(own.length ? [{ title: null, items: own }] : []),
+    ...[...shared.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, "de"))
+      .map(([title, items]) => ({ title, items })),
+  ];
+}
+
 /** Raummiete eines Termins: Preis je Person mal abzurechnende Personen. */
 export function rentCents(e: { rentPerPersonCents: number | null; guestCount: number; actualGuests: number | null }): number {
   if (e.rentPerPersonCents == null) return 0;

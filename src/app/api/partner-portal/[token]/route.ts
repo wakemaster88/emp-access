@@ -3,13 +3,16 @@ import { prisma } from "@/lib/prisma";
 import { publicRateLimit } from "@/lib/rate-limit";
 import { addCalendarDays, berlinDayRange, berlinYmd } from "@/lib/berlin-day";
 import {
+  bookableExtrasWhere,
   eventInclude,
+  extraOptionSelect,
   loadBusyBlocks,
   loadPortalPartner,
   loadVenues,
   notifyStaff,
   saveEvent,
   serializeEventForPartner,
+  serializeExtraOption,
   serializeVenue,
 } from "@/lib/venue-events";
 import { eventInputSchema } from "@/lib/venue-event-rules";
@@ -36,8 +39,8 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   const [venues, extras, events, busy, mail] = await Promise.all([
     loadVenues(partner.accountId, partner.areaIds),
     prisma.venueExtra.findMany({
-      where: { accountId: partner.accountId, areaId: { in: partner.areaIds }, active: true },
-      select: { id: true, areaId: true, name: true, description: true, priceCents: true, unit: true, priceOnRequest: true },
+      where: { ...bookableExtrasWhere(partner.accountId, partner.areaIds), active: true },
+      select: extraOptionSelect,
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
     prisma.venueEvent.findMany({
@@ -67,7 +70,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
       horizon: { from: today, to: horizonEnd },
     },
     venues: venues.map(serializeVenue),
-    extras,
+    extras: extras.map(serializeExtraOption),
     events: events.map((e) => serializeEventForPartner(e, partner.editLockHours)),
     busy,
   });

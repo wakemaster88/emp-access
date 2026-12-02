@@ -10,6 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
+  extraGroups,
   extraLineCents,
   formatEuro,
   formatExtraPrice,
@@ -39,6 +40,8 @@ export interface ExtraOption {
   priceOnRequest?: boolean;
   /** Nur Backoffice: ausgeblendete Leistungen bleiben auswählbar, wenn schon gebucht. */
   active?: boolean;
+  /** Bereich, wenn die Leistung zu jedem Raum gebucht werden kann (z. B. „Strandbad“). */
+  group?: string | null;
 }
 
 /** Bereits gebuchte Zeile (Preis-Schnappschuss) zum Vorbelegen. */
@@ -62,6 +65,12 @@ export interface EventFormState {
   note: string;
   /** extraId → Stückzahl */
   extras: Record<number, number>;
+}
+
+/** Beim Raumwechsel bleiben nur Leistungen gewählt, die es für jeden Raum gibt. */
+function keepSharedExtras(selected: Record<number, number>, extras: ExtraOption[]): Record<number, number> {
+  const shared = new Set(extras.filter((x) => x.group).map((x) => x.id));
+  return Object.fromEntries(Object.entries(selected).filter(([id]) => shared.has(Number(id))));
 }
 
 export function emptyEventForm(areaId: number | undefined, date: string): EventFormState {
@@ -157,8 +166,12 @@ export function EventFormFields({
   const areaId = Number(form.areaId);
   const venue = venues.find((v) => v.id === areaId);
   const bookedById = new Map(booked.filter((b) => b.extraId != null).map((b) => [b.extraId!, b]));
-  // Katalog des Raums; gebuchte, inzwischen ausgeblendete Leistungen bleiben sichtbar.
-  const list = extras.filter((x) => x.areaId === areaId && (x.active !== false || bookedById.has(x.id) || x.id in form.extras));
+  // Katalog des Raums plus Bereiche für alle Räume (z. B. Strandbad);
+  // gebuchte, inzwischen ausgeblendete Leistungen bleiben sichtbar.
+  const list = areaId
+    ? extras.filter((x) => (x.areaId === areaId || !!x.group) && (x.active !== false || bookedById.has(x.id) || x.id in form.extras))
+    : [];
+  const groups = extraGroups(list, areaId);
   const guests = Number(form.guestCount) || 0;
   const extrasTotal = list.reduce((sum, x) => {
     const qty = form.extras[x.id];
@@ -184,13 +197,51 @@ export function EventFormFields({
     set("extras", next);
   }
 
+  function renderExtra(x: ExtraOption) {
+    const qty = form.extras[x.id];
+    const checked = qty != null;
+    const b = bookedById.get(x.id);
+    const price = b?.unitPriceCents ?? x.priceCents;
+    const unit = b?.unit ?? x.unit;
+    return (
+      <div key={x.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+        <Checkbox id={`${idPrefix}-x-${x.id}`} checked={checked} disabled={disabled} onCheckedChange={(v) => toggleExtra(x.id, !!v)} />
+        <Label htmlFor={`${idPrefix}-x-${x.id}`} className="min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 text-sm leading-snug font-normal">
+          <span className={cn("block", !checked && "text-muted-foreground")}>{x.name}</span>
+          <span className="block text-xs text-muted-foreground">
+            {formatExtraPrice({ unit, priceCents: price, priceOnRequest: b?.priceOnRequest ?? x.priceOnRequest })}
+            {x.description ? ` · ${x.description}` : ""}
+          </span>
+        </Label>
+        {checked && unit === "PER_PIECE" && (
+          <div className="ml-auto flex items-center gap-1">
+            <Button type="button" variant="outline" size="icon-sm" aria-label={`${x.name} weniger`} disabled={disabled || qty <= 1}
+              onClick={() => set("extras", { ...form.extras, [x.id]: Math.max(1, qty - 1) })}>
+              <Minus />
+            </Button>
+            <Input aria-label={`Anzahl ${x.name}`} inputMode="numeric" value={String(qty)} disabled={disabled}
+              onChange={(e) => {
+                const n = Math.max(1, Math.min(10_000, Number(e.target.value.replace(/\D/g, "")) || 1));
+                set("extras", { ...form.extras, [x.id]: n });
+              }}
+              className="h-8 w-14 text-center tabular-nums" />
+            <Button type="button" variant="outline" size="icon-sm" aria-label={`${x.name} mehr`} disabled={disabled}
+              onClick={() => set("extras", { ...form.extras, [x.id]: qty + 1 })}>
+              <Plus />
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {venues.length > 1 && (
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-area`}>Raum</Label>
           <NativeSelect id={`${idPrefix}-area`} value={form.areaId} disabled={disabled}
-            onChange={(e) => onChange({ ...form, areaId: e.target.value, extras: {} })}>
+            onChange={(e) => onChange({ ...form, areaId: e.target.value, extras: keepSharedExtras(form.extras, extras) })}>
             <option value="">Bitte wählen</option>
             {venues.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </NativeSelect>
@@ -249,45 +300,16 @@ export function EventFormFields({
       {list.length > 0 && (
         <div className="space-y-2">
           <Label>Zusatzleistungen</Label>
-          <div className="glass-tile divide-y divide-border">
-            {list.map((x) => {
-              const qty = form.extras[x.id];
-              const checked = qty != null;
-              const b = bookedById.get(x.id);
-              const price = b?.unitPriceCents ?? x.priceCents;
-              const unit = b?.unit ?? x.unit;
-              return (
-                <div key={x.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                  <Checkbox id={`${idPrefix}-x-${x.id}`} checked={checked} disabled={disabled} onCheckedChange={(v) => toggleExtra(x.id, !!v)} />
-                  <Label htmlFor={`${idPrefix}-x-${x.id}`} className="min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 text-sm leading-snug font-normal">
-                    <span className={cn("block", !checked && "text-muted-foreground")}>{x.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {formatExtraPrice({ unit, priceCents: price, priceOnRequest: b?.priceOnRequest ?? x.priceOnRequest })}
-                      {x.description ? ` · ${x.description}` : ""}
-                    </span>
-                  </Label>
-                  {checked && unit === "PER_PIECE" && (
-                    <div className="ml-auto flex items-center gap-1">
-                      <Button type="button" variant="outline" size="icon-sm" aria-label={`${x.name} weniger`} disabled={disabled || qty <= 1}
-                        onClick={() => set("extras", { ...form.extras, [x.id]: Math.max(1, qty - 1) })}>
-                        <Minus />
-                      </Button>
-                      <Input aria-label={`Anzahl ${x.name}`} inputMode="numeric" value={String(qty)} disabled={disabled}
-                        onChange={(e) => {
-                          const n = Math.max(1, Math.min(10_000, Number(e.target.value.replace(/\D/g, "")) || 1));
-                          set("extras", { ...form.extras, [x.id]: n });
-                        }}
-                        className="h-8 w-14 text-center tabular-nums" />
-                      <Button type="button" variant="outline" size="icon-sm" aria-label={`${x.name} mehr`} disabled={disabled}
-                        onClick={() => set("extras", { ...form.extras, [x.id]: qty + 1 })}>
-                        <Plus />
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          {groups.map((g) => (
+            <div key={g.title ?? "raum"} className="space-y-1.5">
+              {groups.length > 1 && (
+                <p className="text-xs font-medium text-muted-foreground">{g.title ?? venue?.name ?? "Raum"}</p>
+              )}
+              <div className="glass-tile divide-y divide-border">
+                {g.items.map(renderExtra)}
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
