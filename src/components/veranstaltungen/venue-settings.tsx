@@ -34,6 +34,8 @@ export interface AreaRow {
   eventPricePerPersonCents: number | null;
   eventIncluded: string | null;
   eventTerms: string | null;
+  /** Bereich mit Zusatzleistungen für alle Räume (z. B. Strandbad). */
+  eventExtras: boolean;
 }
 
 export interface ExtraRow {
@@ -80,7 +82,7 @@ export function VenueSettings({ areas, extras, partners }: { areas: AreaRow[]; e
   return (
     <div className="space-y-4">
       <VenuesCard areas={areas} />
-      <ExtrasCard venues={venues} extras={extras} />
+      <ExtrasCard areas={areas} extras={extras} />
       <PartnersCard venues={venues} partners={partners} />
     </div>
   );
@@ -244,26 +246,62 @@ function VenueDialog({ area, onClose }: { area: AreaRow | null; onClose: () => v
 
 // ─── Zusatzleistungen ───────────────────────────────────────────────────────
 
-function ExtrasCard({ venues, extras }: { venues: AreaRow[]; extras: ExtraRow[] }) {
+function ExtrasCard({ areas, extras }: { areas: AreaRow[]; extras: ExtraRow[] }) {
+  const router = useRouter();
   const [editing, setEditing] = useState<ExtraRow | { areaId: number } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [busyArea, setBusyArea] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const venues = areas.filter((a) => a.eventVenue);
+  // Bereiche, deren Leistungen es zu jedem Raum gibt (z. B. Strandbad: Freie Trauung).
+  const shared = areas.filter((a) => a.eventExtras && !a.eventVenue);
+  const candidates = areas.filter((a) => !a.eventVenue && !a.eventExtras);
+  const sections = [...venues.map((a) => ({ area: a, shared: false })), ...shared.map((a) => ({ area: a, shared: true }))];
+
+  async function setSharedArea(areaId: number, on: boolean) {
+    setBusyArea(areaId);
+    setError(null);
+    try {
+      await send("/api/veranstaltungen/venues", "PATCH", { areaId, eventExtras: on });
+      setPicking(false);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Das hat nicht geklappt.");
+    } finally {
+      setBusyArea(null);
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Zusatzleistungen</CardTitle>
-        <CardDescription>Was Partner zu einer Veranstaltung anklicken können und wir weiterberechnen. Preise netto.</CardDescription>
+        <CardDescription>
+          Was Partner zu einer Veranstaltung anklicken können und wir weiterberechnen. Preise netto.
+          Leistungen eines weiteren Bereichs, z. B. Strandbad, gibt es zu jedem Raum.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {venues.length === 0 && <p className="text-sm text-muted-foreground">Erst einen Veranstaltungsraum einschalten.</p>}
-        {venues.map((v) => {
+        {sections.map(({ area: v, shared: isShared }) => {
           const list = extras.filter((x) => x.areaId === v.id);
           return (
             <section key={v.id} className="space-y-2">
               <SectionHeading
                 title={v.name}
+                description={isShared ? "Zu jedem Raum buchbar." : undefined}
                 aside={<Button variant="outline" size="sm" onClick={() => setEditing({ areaId: v.id })}><Plus /> Leistung</Button>}
               />
               {list.length === 0 ? (
-                <EmptyState size="sm" icon={Package} title="Noch keine Zusatzleistungen." description="z. B. Reinigung pauschal, Security je Stück, Endreinigung, Technik, Getränkepauschale je Person." />
+                <EmptyState size="sm" icon={Package} title="Noch keine Zusatzleistungen."
+                  description={isShared
+                    ? "z. B. Freie Trauung je Person."
+                    : "z. B. Reinigung pauschal, Security je Stück, Endreinigung, Technik, Getränkepauschale je Person."}
+                  action={isShared ? (
+                    <Button variant="ghost" size="sm" disabled={busyArea === v.id} onClick={() => setSharedArea(v.id, false)}>
+                      {busyArea === v.id ? <Loader2 className="animate-spin" /> : <Trash2 />} Bereich entfernen
+                    </Button>
+                  ) : undefined} />
               ) : (
                 list.map((x) => (
                   <div key={x.id} className="glass-tile flex items-center gap-3 px-3 py-2.5">
@@ -281,6 +319,20 @@ function ExtrasCard({ venues, extras }: { venues: AreaRow[]; extras: ExtraRow[] 
             </section>
           );
         })}
+        {venues.length > 0 && candidates.length > 0 && (
+          picking ? (
+            <NativeSelect aria-label="Bereich wählen" defaultValue="" disabled={busyArea != null} onChange={(e) => {
+              const id = Number(e.target.value);
+              if (id) void setSharedArea(id, true);
+            }}>
+              <option value="" disabled>Bereich wählen …</option>
+              {candidates.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </NativeSelect>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setPicking(true)}><Plus /> Bereich hinzufügen</Button>
+          )
+        )}
+        {error && <Notice tone="danger" title={error} compact />}
       </CardContent>
       <ExtraDialog target={editing} onClose={() => setEditing(null)} />
     </Card>

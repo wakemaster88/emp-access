@@ -21,7 +21,7 @@ export default async function VeranstaltungenEinstellungenPage() {
       where: { accountId },
       select: {
         id: true, name: true, eventVenue: true, eventBufferMinutes: true, eventCapacity: true,
-        eventPricePerPersonCents: true, eventIncluded: true, eventTerms: true,
+        eventPricePerPersonCents: true, eventIncluded: true, eventTerms: true, eventExtras: true,
       },
       orderBy: { name: "asc" },
     }),
