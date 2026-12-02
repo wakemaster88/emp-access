@@ -831,6 +831,13 @@ model AccessArea {
   eventBufferMinutes Int                @default(60)
   /// Hoechstens so viele Gaeste je Veranstaltung. NULL = ohne Grenze.
   eventCapacity      Int?
+  /// Raummiete netto je Person in Cent (Partner sehen sie samt Schaetzung).
+  /// NULL = keine Raummiete je Person.
+  eventPricePerPersonCents Int?
+  /// "Im Preis enthalten" fuer den Partnerzugang, eine Zeile je Punkt.
+  eventIncluded      String?
+  /// Bedingungen fuer den Partnerzugang, eine Zeile je Punkt.
+  eventTerms         String?
   venueEvents        VenueEvent[]
   venueExtras        VenueExtra[]
   accountId          Int
@@ -4842,6 +4849,8 @@ model VenueExtra {
   /// Netto-Preis je Einheit in Cent.
   priceCents  Int               @default(0)
   unit        VenueExtraUnit    @default(FLAT)
+  /// Preis nach Absprache: kein fester Betrag, zaehlt nicht in Summen.
+  priceOnRequest Boolean        @default(false)
   /// Aus = fuer neue Auswahl nicht mehr sichtbar, gebuchte bleiben.
   active      Boolean           @default(true)
   sortOrder   Int               @default(0)
@@ -4885,6 +4894,9 @@ model VenueEvent {
   guestCount    Int
   /// Tatsaechliche Personenzahl, vom Partner nach der Veranstaltung gemeldet.
   actualGuests  Int?
+  /// Raummiete netto je Person in Cent, beim Eintragen fuer Partner-Termine
+  /// aus dem Raum uebernommen (Schnappschuss). NULL = keine Raummiete.
+  rentPerPersonCents Int?
   status        VenueEventStatus     @default(RESERVED)
   /// Fuer Partner und uns sichtbar.
   note          String?
@@ -4918,6 +4930,8 @@ model VenueEventExtra {
   name           String
   unit           VenueExtraUnit
   unitPriceCents Int
+  /// Schnappschuss: Preis nach Absprache, zaehlt nicht in Summen.
+  priceOnRequest Boolean        @default(false)
   /// Bei PER_PIECE die Stueckzahl; bei FLAT 1; bei PER_PERSON ungenutzt (1).
   quantity       Int            @default(1)
 

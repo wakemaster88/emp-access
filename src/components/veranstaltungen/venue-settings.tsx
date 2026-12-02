@@ -21,7 +21,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Notice } from "@/components/ui/notice";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Switch } from "@/components/ui/switch";
-import { formatEuro, UNIT_LABEL, type VenueExtraUnit } from "@/lib/venue-event-rules";
+import { Textarea } from "@/components/ui/textarea";
+import { formatEuro, formatExtraPrice, splitLines, type VenueExtraUnit } from "@/lib/venue-event-rules";
 import { parseEuroToCents } from "@/lib/verein-portal-rules";
 
 export interface AreaRow {
@@ -30,6 +31,9 @@ export interface AreaRow {
   eventVenue: boolean;
   eventBufferMinutes: number;
   eventCapacity: number | null;
+  eventPricePerPersonCents: number | null;
+  eventIncluded: string | null;
+  eventTerms: string | null;
 }
 
 export interface ExtraRow {
@@ -39,6 +43,7 @@ export interface ExtraRow {
   description: string | null;
   priceCents: number;
   unit: VenueExtraUnit;
+  priceOnRequest: boolean;
   active: boolean;
   sortOrder: number;
 }
@@ -102,8 +107,18 @@ function VenuesCard({ areas }: { areas: AreaRow[] }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{a.name}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {a.eventCapacity ? `bis ${a.eventCapacity} Personen` : "ohne Personengrenze"} · {a.eventBufferMinutes} Min. Puffer
+                {a.eventCapacity ? `bis ${a.eventCapacity} Personen` : "ohne Personengrenze"}
+                {a.eventPricePerPersonCents != null ? ` · ${formatEuro(a.eventPricePerPersonCents)} je Person` : ""}
+                {` · ${a.eventBufferMinutes} Min. Puffer`}
               </p>
+              {(a.eventIncluded || a.eventTerms) && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {[
+                    a.eventIncluded ? `${splitLines(a.eventIncluded).length} Leistungen inklusive` : null,
+                    a.eventTerms ? `${splitLines(a.eventTerms).length} Bedingungen` : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+              )}
             </div>
             <Button variant="outline" size="sm" onClick={() => setEditing(a)} aria-label={`${a.name} bearbeiten`}>
               <Pencil /> <span className="max-sm:sr-only">Bearbeiten</span>
@@ -134,6 +149,9 @@ function VenueDialog({ area, onClose }: { area: AreaRow | null; onClose: () => v
   const [enabled, setEnabled] = useState(true);
   const [buffer, setBuffer] = useState("60");
   const [capacity, setCapacity] = useState("");
+  const [price, setPrice] = useState("");
+  const [included, setIncluded] = useState("");
+  const [terms, setTerms] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,11 +160,16 @@ function VenueDialog({ area, onClose }: { area: AreaRow | null; onClose: () => v
     setEnabled(area.eventVenue);
     setBuffer(String(area.eventBufferMinutes));
     setCapacity(area.eventCapacity ? String(area.eventCapacity) : "");
+    setPrice(area.eventPricePerPersonCents != null ? (area.eventPricePerPersonCents / 100).toFixed(2).replace(".", ",") : "");
+    setIncluded(area.eventIncluded ?? "");
+    setTerms(area.eventTerms ?? "");
     setError(null);
   }, [area]);
 
   async function save() {
     if (!area) return;
+    const priceCents = price.trim() ? parseEuroToCents(price) : null;
+    if (price.trim() && priceCents == null) { setError("Die Raummiete ist keine Zahl."); return; }
     setBusy(true);
     setError(null);
     try {
@@ -155,6 +178,9 @@ function VenueDialog({ area, onClose }: { area: AreaRow | null; onClose: () => v
         eventVenue: enabled,
         bufferMinutes: Number(buffer) || 0,
         capacity: capacity.trim() ? Number(capacity) : null,
+        pricePerPersonCents: priceCents,
+        included,
+        terms,
       });
       router.refresh();
       onClose();
@@ -172,7 +198,7 @@ function VenueDialog({ area, onClose }: { area: AreaRow | null; onClose: () => v
           <DialogTitle>{area?.name}</DialogTitle>
           <DialogDescription>Als Veranstaltungsraum lässt sich die Ressource unter Veranstaltungen belegen.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <div className="max-h-[62dvh] space-y-4 overflow-y-auto">
           <label className="glass-tile flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2">
             <span className="text-sm font-medium">Veranstaltungsraum</span>
             <Switch checked={enabled} onCheckedChange={setEnabled} />
@@ -188,6 +214,23 @@ function VenueDialog({ area, onClose }: { area: AreaRow | null; onClose: () => v
             </div>
           </div>
           <p className="text-xs text-muted-foreground">Der Puffer bleibt zwischen zwei Veranstaltungen frei, für Auf- und Abbau. Überschneidungen lehnt das System ab.</p>
+
+          <SectionHeading title="Für Partner" description="Steht im Partnerzugang unter „Leistungen und Preise“." />
+          <div className="space-y-1.5">
+            <Label htmlFor="vv-price">Raummiete netto je Person (€)</Label>
+            <Input id="vv-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="leer = keine" className="max-sm:h-11" />
+            <p className="text-xs text-muted-foreground">Gilt für Partner-Termine. Der Partner sieht beim Eintragen, was es voraussichtlich kostet; schon eingetragene Termine behalten ihren Preis.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="vv-included">Im Preis enthalten</Label>
+            <Textarea id="vv-included" value={included} onChange={(e) => setIncluded(e.target.value)} rows={5} maxLength={4000}
+              placeholder={"Eine Zeile je Punkt, z. B.\nVeranstaltungsraum und Terrasse\nBestuhlung für bis zu 300 Personen"} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="vv-terms">Bedingungen</Label>
+            <Textarea id="vv-terms" value={terms} onChange={(e) => setTerms(e.target.value)} rows={6} maxLength={4000}
+              placeholder={"Eine Zeile je Punkt, z. B.\nKinder bis 6 Jahre sind frei.\nAlle Preise netto zzgl. MwSt."} />
+          </div>
         </div>
         {error && <Notice tone="danger" title={error} compact />}
         <DialogFooter>
@@ -227,7 +270,7 @@ function ExtrasCard({ venues, extras }: { venues: AreaRow[]; extras: ExtraRow[] 
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{x.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {formatEuro(x.priceCents)} {UNIT_LABEL[x.unit]}{x.description ? ` · ${x.description}` : ""}
+                        {formatExtraPrice(x)}{x.description ? ` · ${x.description}` : ""}
                       </p>
                     </div>
                     {!x.active && <Badge variant="neutral">Ausgeblendet</Badge>}
@@ -251,6 +294,7 @@ function ExtraDialog({ target, onClose }: { target: ExtraRow | { areaId: number 
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [unit, setUnit] = useState<VenueExtraUnit>("FLAT");
+  const [onRequest, setOnRequest] = useState(false);
   const [active, setActive] = useState(true);
   const [sortOrder, setSortOrder] = useState("0");
   const [busy, setBusy] = useState(false);
@@ -263,6 +307,7 @@ function ExtraDialog({ target, onClose }: { target: ExtraRow | { areaId: number 
     setDescription(existing?.description ?? "");
     setPrice(existing ? (existing.priceCents / 100).toFixed(2).replace(".", ",") : "");
     setUnit(existing?.unit ?? "FLAT");
+    setOnRequest(existing?.priceOnRequest ?? false);
     setActive(existing?.active ?? true);
     setSortOrder(String(existing?.sortOrder ?? 0));
     setError(null);
@@ -272,13 +317,16 @@ function ExtraDialog({ target, onClose }: { target: ExtraRow | { areaId: number 
 
   async function save() {
     if (!target) return;
-    const cents = parseEuroToCents(price);
+    const cents = onRequest ? 0 : parseEuroToCents(price);
     if (!name.trim()) { setError("Bitte einen Namen angeben."); return; }
     if (cents == null) { setError("Der Preis ist keine Zahl."); return; }
     setBusy(true);
     setError(null);
     try {
-      const body = { areaId: target.areaId, name: name.trim(), description: description.trim() || null, priceCents: cents, unit, active, sortOrder: Number(sortOrder) || 0 };
+      const body = {
+        areaId: target.areaId, name: name.trim(), description: description.trim() || null, priceCents: cents, unit,
+        priceOnRequest: onRequest, active, sortOrder: Number(sortOrder) || 0,
+      };
       if (existing) await send(`/api/veranstaltungen/extras/${existing.id}`, "PUT", body);
       else await send("/api/veranstaltungen/extras", "POST", body);
       router.refresh();
@@ -313,7 +361,14 @@ function ExtraDialog({ target, onClose }: { target: ExtraRow | { areaId: number 
             <Label htmlFor="vx-desc">Beschreibung (optional)</Label>
             <Input id="vx-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} className="max-sm:h-11" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <label className="glass-tile flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2">
+            <span className="text-sm">
+              <span className="block font-medium">Preis nach Absprache</span>
+              <span className="block text-xs text-muted-foreground">Ohne festen Betrag, zählt nicht in die Summe.</span>
+            </span>
+            <Switch checked={onRequest} onCheckedChange={setOnRequest} />
+          </label>
+          {!onRequest && <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="vx-price">Preis netto (€)</Label>
               <Input id="vx-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" className="max-sm:h-11" />
@@ -326,7 +381,7 @@ function ExtraDialog({ target, onClose }: { target: ExtraRow | { areaId: number 
                 <option value="PER_PIECE">je Stück</option>
               </NativeSelect>
             </div>
-          </div>
+          </div>}
           <div className="grid grid-cols-2 gap-3">
             <label className="glass-tile flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 py-2">
               <span className="text-sm">Sichtbar</span>

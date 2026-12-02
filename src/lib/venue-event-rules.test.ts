@@ -1,13 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  blocksOnDay,
   describeChanges,
   eventInputSchema,
   eventTimes,
+  extraSchema,
   extrasKey,
   extrasTotalCents,
+  formatExtraPrice,
   overlapsWithBuffer,
   partnerEditState,
+  rentCents,
+  splitLines,
 } from "./venue-event-rules";
 import { looksLikePdf, safePdfName } from "./venue-documents";
 
@@ -89,4 +94,45 @@ test("PDF-Prüfung und sicherer Dateiname", () => {
   assert.equal(looksLikePdf(new TextEncoder().encode("<html>")), false);
   assert.equal(safePdfName("RE 2026/0142 \"Kunde\".PDF"), "RE 2026_0142 _Kunde_.pdf");
   assert.equal(safePdfName(""), "dokument.pdf");
+});
+
+test("extrasTotalCents: Preis nach Absprache zählt nicht mit", () => {
+  const lines = [
+    { unit: "FLAT" as const, unitPriceCents: 15000, quantity: 1 },
+    { unit: "FLAT" as const, unitPriceCents: 9999, quantity: 1, priceOnRequest: true },
+  ];
+  assert.equal(extrasTotalCents(lines, 40), 15000);
+  assert.equal(formatExtraPrice({ unit: "FLAT", priceCents: 0, priceOnRequest: true }), "Preis nach Absprache");
+  assert.match(formatExtraPrice({ unit: "PER_PERSON", priceCents: 1500 }), /^15,00\s€ je Person$/);
+  assert.equal(extraSchema.parse({ areaId: 1, name: "Grill", priceCents: 0, unit: "FLAT" }).priceOnRequest, false);
+});
+
+test("rentCents: Raummiete je Person nach tatsächlicher, sonst geplanter Zahl", () => {
+  assert.equal(rentCents({ rentPerPersonCents: 1500, guestCount: 60, actualGuests: null }), 90000);
+  assert.equal(rentCents({ rentPerPersonCents: 1500, guestCount: 60, actualGuests: 48 }), 72000);
+  assert.equal(rentCents({ rentPerPersonCents: null, guestCount: 60, actualGuests: 48 }), 0);
+});
+
+test("splitLines: eine Zeile je Punkt, Aufzählungszeichen fallen weg", () => {
+  assert.deepEqual(splitLines("- Raum\n\n• Terrasse \r\n2) Theke\n  Kühlung  "), ["Raum", "Terrasse", "Theke", "Kühlung"]);
+  assert.deepEqual(splitLines(null), []);
+  assert.deepEqual(splitLines("-5 Grad ist kein Punkt"), ["-5 Grad ist kein Punkt"]);
+});
+
+test("blocksOnDay: Tag selbst und Nacht vom Vortag", () => {
+  const rows = [
+    { areaId: 1, date: "2027-06-11", startTime: "20:00", endTime: "02:00" },
+    { areaId: 1, date: "2027-06-11", startTime: "10:00", endTime: "14:00" },
+    { areaId: 1, date: "2027-06-12", startTime: "18:00", endTime: "23:00" },
+    { areaId: 1, date: "2027-06-12", startTime: "12:00", endTime: "15:00" },
+    { areaId: 2, date: "2027-06-12", startTime: "12:00", endTime: "15:00" },
+  ];
+  const day = blocksOnDay(rows, 1, "2027-06-12");
+  assert.deepEqual(day.map((b) => `${b.date} ${b.startTime} ${b.fromPrevDay}`), [
+    "2027-06-11 20:00 true",
+    "2027-06-12 12:00 false",
+    "2027-06-12 18:00 false",
+  ]);
+  assert.deepEqual(blocksOnDay(rows, 1, "2027-03-01"), []);
+  assert.equal(blocksOnDay(rows, 1, "2027-6-12").length, 0);
 });

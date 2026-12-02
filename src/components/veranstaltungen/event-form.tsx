@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 import {
   extraLineCents,
   formatEuro,
-  UNIT_LABEL,
+  formatExtraPrice,
   type VenueExtraUnit,
 } from "@/lib/venue-event-rules";
 
@@ -20,6 +21,11 @@ export interface VenueOption {
   name: string;
   bufferMinutes: number;
   capacity: number | null;
+  /** Raummiete netto je Person in Cent (nur Partner-Termine). */
+  pricePerPersonCents?: number | null;
+  /** „Im Preis enthalten“ und Bedingungen, je ein Punkt. */
+  included?: string[];
+  terms?: string[];
 }
 
 export interface ExtraOption {
@@ -29,6 +35,8 @@ export interface ExtraOption {
   description: string | null;
   priceCents: number;
   unit: VenueExtraUnit;
+  /** Preis nach Absprache: zählt nicht in die Summe. */
+  priceOnRequest?: boolean;
   /** Nur Backoffice: ausgeblendete Leistungen bleiben auswählbar, wenn schon gebucht. */
   active?: boolean;
 }
@@ -39,6 +47,7 @@ export interface BookedExtra {
   name: string;
   unit: VenueExtraUnit;
   unitPriceCents: number;
+  priceOnRequest?: boolean;
   quantity: number;
 }
 
@@ -104,7 +113,7 @@ export function eventFormBody(f: EventFormState) {
 /** Kurze Pruefung vor dem Absenden; der Server prueft alles noch einmal. */
 export function eventFormError(f: EventFormState, venue: VenueOption | undefined): string | null {
   if (!f.areaId) return "Bitte einen Raum wählen.";
-  if (!f.title.trim()) return "Bitte einen Titel angeben.";
+  if (!f.title.trim()) return "Bitte den Anlass angeben.";
   if (!f.date) return "Bitte ein Datum wählen.";
   if (!f.startTime || !f.endTime) return "Bitte Beginn und Ende angeben.";
   const guests = Number(f.guestCount);
@@ -114,9 +123,9 @@ export function eventFormError(f: EventFormState, venue: VenueOption | undefined
 }
 
 /**
- * Felder eines Termins: Raum, Titel, Veranstalter, Zeit, Personen,
- * Zusatzleistungen mit Summe und Bemerkung. Von Backoffice und
- * Partner-Portal gemeinsam genutzt.
+ * Felder eines Termins: Raum, Anlass, Veranstalter, Zeit, Personen,
+ * Zusatzleistungen, voraussichtliche Kosten und Bemerkung. Von Backoffice
+ * und Partner-Portal gemeinsam genutzt.
  */
 export function EventFormFields({
   idPrefix,
@@ -126,6 +135,8 @@ export function EventFormFields({
   extras,
   booked = [],
   disabled = false,
+  rentPerPersonCents,
+  dateHint,
 }: {
   idPrefix: string;
   form: EventFormState;
@@ -134,6 +145,13 @@ export function EventFormFields({
   extras: ExtraOption[];
   booked?: BookedExtra[];
   disabled?: boolean;
+  /**
+   * Raummiete je Person für die Schätzung. Weggelassen = Preis des Raums,
+   * null = keine Raummiete (eigener Termin).
+   */
+  rentPerPersonCents?: number | null;
+  /** Hinweis unter Datum und Zeit, z. B. was an dem Tag schon belegt ist. */
+  dateHint?: ReactNode;
 }) {
   const set = <K extends keyof EventFormState>(key: K, value: EventFormState[K]) => onChange({ ...form, [key]: value });
   const areaId = Number(form.areaId);
@@ -142,12 +160,22 @@ export function EventFormFields({
   // Katalog des Raums; gebuchte, inzwischen ausgeblendete Leistungen bleiben sichtbar.
   const list = extras.filter((x) => x.areaId === areaId && (x.active !== false || bookedById.has(x.id) || x.id in form.extras));
   const guests = Number(form.guestCount) || 0;
-  const total = list.reduce((sum, x) => {
+  const extrasTotal = list.reduce((sum, x) => {
     const qty = form.extras[x.id];
     if (qty == null) return sum;
     const b = bookedById.get(x.id);
-    return sum + extraLineCents({ unit: b?.unit ?? x.unit, unitPriceCents: b?.unitPriceCents ?? x.priceCents, quantity: qty }, guests);
+    return sum + extraLineCents({
+      unit: b?.unit ?? x.unit,
+      unitPriceCents: b?.unitPriceCents ?? x.priceCents,
+      priceOnRequest: b?.priceOnRequest ?? x.priceOnRequest,
+      quantity: qty,
+    }, guests);
   }, 0);
+  const onRequestChosen = list.some((x) => form.extras[x.id] != null && (bookedById.get(x.id)?.priceOnRequest ?? x.priceOnRequest));
+  const pricedChosen = list.some((x) => form.extras[x.id] != null && !(bookedById.get(x.id)?.priceOnRequest ?? x.priceOnRequest));
+  const rentPerPerson = rentPerPersonCents === undefined ? (venue?.pricePerPersonCents ?? null) : rentPerPersonCents;
+  const rentTotal = rentPerPerson != null ? rentPerPerson * guests : 0;
+  const showCosts = rentPerPerson != null || list.length > 0;
   const overnight = form.startTime && form.endTime && form.endTime <= form.startTime;
 
   function toggleExtra(id: number, on: boolean) {
@@ -170,9 +198,9 @@ export function EventFormFields({
       )}
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-title`}>Titel *</Label>
+        <Label htmlFor={`${idPrefix}-title`}>Anlass *</Label>
         <Input id={`${idPrefix}-title`} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={120}
-          placeholder="z. B. Firmenfeier, Hochzeit" className="max-sm:h-11" disabled={disabled} required aria-required />
+          placeholder="z. B. Hochzeit, Firmenfeier, Geburtstag" className="max-sm:h-11" disabled={disabled} required aria-required />
       </div>
 
       <div className="space-y-1.5">
@@ -204,12 +232,18 @@ export function EventFormFields({
           {venue && venue.bufferMinutes > 0 && `Zwischen zwei Veranstaltungen bleiben ${venue.bufferMinutes} Min. für Auf- und Abbau frei.`}
         </p>
       )}
+      {dateHint}
 
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-guests`}>Personen (geplant) *</Label>
         <Input id={`${idPrefix}-guests`} type="number" inputMode="numeric" min={1} max={venue?.capacity ?? undefined}
           value={form.guestCount} onChange={(e) => set("guestCount", e.target.value)} className="max-sm:h-11" disabled={disabled} required />
-        {venue?.capacity != null && <p className="text-xs text-muted-foreground">Höchstens {venue.capacity} Personen.</p>}
+        {(venue?.capacity != null || rentPerPerson != null) && (
+          <p className="text-xs text-muted-foreground">
+            {venue?.capacity != null && `Höchstens ${venue.capacity} Personen. `}
+            {rentPerPerson != null && `Danach richtet sich die Raummiete (${formatEuro(rentPerPerson)} netto je Person).`}
+          </p>
+        )}
       </div>
 
       {list.length > 0 && (
@@ -225,10 +259,11 @@ export function EventFormFields({
               return (
                 <div key={x.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                   <Checkbox id={`${idPrefix}-x-${x.id}`} checked={checked} disabled={disabled} onCheckedChange={(v) => toggleExtra(x.id, !!v)} />
-                  <Label htmlFor={`${idPrefix}-x-${x.id}`} className="min-w-0 flex-1 cursor-pointer text-sm font-normal">
+                  <Label htmlFor={`${idPrefix}-x-${x.id}`} className="min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 text-sm leading-snug font-normal">
                     <span className={cn("block", !checked && "text-muted-foreground")}>{x.name}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {formatEuro(price)} {UNIT_LABEL[unit]}{x.description ? ` · ${x.description}` : ""}
+                      {formatExtraPrice({ unit, priceCents: price, priceOnRequest: b?.priceOnRequest ?? x.priceOnRequest })}
+                      {x.description ? ` · ${x.description}` : ""}
                     </span>
                   </Label>
                   {checked && unit === "PER_PIECE" && (
@@ -253,10 +288,34 @@ export function EventFormFields({
               );
             })}
           </div>
-          <div className="flex items-center justify-between px-1 text-sm">
-            <span className="text-muted-foreground">Zusatzleistungen netto{guests ? ` bei ${guests} Pers.` : ""}</span>
-            <span className="font-semibold tabular-nums">{formatEuro(total)}</span>
+        </div>
+      )}
+
+      {showCosts && (
+        <div className="space-y-1.5">
+          <Label>Voraussichtliche Kosten</Label>
+          <div className="glass-tile divide-y divide-border text-sm" aria-live="polite">
+            {rentPerPerson != null && (
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="min-w-0 text-muted-foreground">Raummiete{guests ? ` · ${guests} × ${formatEuro(rentPerPerson)}` : ""}</span>
+                <span className="shrink-0 tabular-nums">{formatEuro(rentTotal)}</span>
+              </div>
+            )}
+            {pricedChosen && (
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="min-w-0 text-muted-foreground">Zusatzleistungen</span>
+                <span className="shrink-0 tabular-nums">{formatEuro(extrasTotal)}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-3 px-3 py-2 font-semibold">
+              <span className="min-w-0">Summe netto</span>
+              <span className="shrink-0 tabular-nums">{formatEuro(rentTotal + extrasTotal)}</span>
+            </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Zzgl. MwSt.{onRequestChosen ? " Leistungen nach Absprache kommen dazu." : ""}
+            {rentPerPerson != null ? " Abgerechnet wird nach der tatsächlichen Personenzahl." : ""}
+          </p>
         </div>
       )}
 

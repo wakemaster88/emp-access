@@ -19,12 +19,17 @@ export default async function VeranstaltungenEinstellungenPage() {
   const [areas, extras, partners] = await Promise.all([
     prisma.accessArea.findMany({
       where: { accountId },
-      select: { id: true, name: true, eventVenue: true, eventBufferMinutes: true, eventCapacity: true },
+      select: {
+        id: true, name: true, eventVenue: true, eventBufferMinutes: true, eventCapacity: true,
+        eventPricePerPersonCents: true, eventIncluded: true, eventTerms: true,
+      },
       orderBy: { name: "asc" },
     }),
     prisma.venueExtra.findMany({
       where: { accountId },
-      select: { id: true, areaId: true, name: true, description: true, priceCents: true, unit: true, active: true, sortOrder: true },
+      select: {
+        id: true, areaId: true, name: true, description: true, priceCents: true, unit: true, priceOnRequest: true, active: true, sortOrder: true,
+      },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
     prisma.eventPartner.findMany({

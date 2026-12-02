@@ -11,7 +11,10 @@ export async function GET() {
   if ("error" in s) return s.error;
   const areas = await prisma.accessArea.findMany({
     where: { accountId: s.accountId },
-    select: { id: true, name: true, eventVenue: true, eventBufferMinutes: true, eventCapacity: true },
+    select: {
+      id: true, name: true, eventVenue: true, eventBufferMinutes: true, eventCapacity: true,
+      eventPricePerPersonCents: true, eventIncluded: true, eventTerms: true,
+    },
     orderBy: { name: "asc" },
   });
   return NextResponse.json({ areas });
@@ -22,9 +25,16 @@ const putSchema = z.object({
   eventVenue: z.boolean(),
   bufferMinutes: z.coerce.number().int().min(0).max(24 * 60),
   capacity: z.coerce.number().int().min(1).max(10_000).nullish(),
+  /** Raummiete netto je Person in Cent; leer = keine. */
+  pricePerPersonCents: z.coerce.number().int().min(0).max(10_000_000).nullish(),
+  /** Eine Zeile je Punkt, sieht der Partner. */
+  included: z.string().max(4000).nullish(),
+  terms: z.string().max(4000).nullish(),
 });
 
-/** Ressource als Veranstaltungsraum ein-/ausschalten, Puffer und Kapazität. */
+const textOrNull = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+
+/** Ressource als Veranstaltungsraum ein-/ausschalten, Puffer, Kapazität, Raummiete, Leistungen und Bedingungen. */
 export async function PUT(request: NextRequest) {
   const s = await venueSession({ requireAdmin: true });
   if ("error" in s) return s.error;
@@ -33,7 +43,15 @@ export async function PUT(request: NextRequest) {
   const d = parsed.data;
   const res = await prisma.accessArea.updateMany({
     where: { id: d.areaId, accountId: s.accountId },
-    data: { eventVenue: d.eventVenue, eventBufferMinutes: d.bufferMinutes, eventCapacity: d.capacity ?? null },
+    data: {
+      eventVenue: d.eventVenue,
+      eventBufferMinutes: d.bufferMinutes,
+      eventCapacity: d.capacity ?? null,
+      // Ohne Feld (alter Client) bleibt der bisherige Wert stehen.
+      ...(d.pricePerPersonCents !== undefined ? { eventPricePerPersonCents: d.pricePerPersonCents } : {}),
+      ...(d.included !== undefined ? { eventIncluded: textOrNull(d.included) } : {}),
+      ...(d.terms !== undefined ? { eventTerms: textOrNull(d.terms) } : {}),
+    },
   });
   if (res.count === 0) return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
   return NextResponse.json({ ok: true });

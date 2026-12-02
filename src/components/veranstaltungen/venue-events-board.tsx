@@ -323,6 +323,11 @@ function EventDialog({
             extras={extras}
             booked={event?.extras ?? []}
             disabled={canceled}
+            rentPerPersonCents={
+              event
+                ? (event.rentPerPersonCents ?? (event.partnerId ? undefined : null))
+                : (partnerId ? undefined : null)
+            }
           />
 
           {event && (
@@ -330,7 +335,7 @@ function EventDialog({
               <Label htmlFor="ve-actual">Personen (tatsächlich)</Label>
               <Input id="ve-actual" inputMode="numeric" value={actualGuests} onChange={(e) => setActualGuests(e.target.value)}
                 placeholder="Nach der Veranstaltung" className="max-sm:h-11" disabled={canceled} />
-              <p className="text-xs text-muted-foreground">Zählt für Zusatzleistungen je Person. Der Partner kann sie auch selbst melden.</p>
+              <p className="text-xs text-muted-foreground">Zählt für Raummiete und Leistungen je Person. Der Partner kann sie auch selbst melden.</p>
             </div>
           )}
 
