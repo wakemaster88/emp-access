@@ -135,3 +135,75 @@ export function recentChange(rows: TimelineSubscriber[], days: number, now: Date
   }
   return { joined, left };
 }
+
+// ---------------------------------------------------------------------------
+// Öffnungen und Klicks (anonym gezählt, siehe tracking.ts)
+// ---------------------------------------------------------------------------
+
+export interface EngagementSummary {
+  /** Für diese Aussendung(en) wurde gezählt. */
+  tracked: boolean;
+  /** Bezug der Raten: zugestellte Mails, ohne Zustellmeldungen die verschickten. */
+  base: number;
+  /** Geöffnet laut Mailprogramm oder Klick. */
+  opened: number;
+  /** Nur vom Apple-Mail-Datenschutz geladen: vielleicht geöffnet, vielleicht nicht. */
+  appleOnly: number;
+  clicked: number;
+}
+
+export function engagementSummary(
+  stats: Pick<CampaignStats, "delivered" | "sent">,
+  counts: { opened: number; appleOnly: number; clicked: number } | null | undefined,
+  tracked: boolean,
+): EngagementSummary {
+  return {
+    tracked,
+    base: stats.delivered || stats.sent,
+    opened: tracked ? (counts?.opened ?? 0) : 0,
+    appleOnly: tracked ? (counts?.appleOnly ?? 0) : 0,
+    clicked: tracked ? (counts?.clicked ?? 0) : 0,
+  };
+}
+
+/** Summe über mehrere Aussendungen; nur gezählte gehen ein. */
+export function sumEngagement(list: EngagementSummary[]): EngagementSummary {
+  const tracked = list.filter((e) => e.tracked);
+  return {
+    tracked: tracked.length > 0,
+    base: tracked.reduce((s, e) => s + e.base, 0),
+    opened: tracked.reduce((s, e) => s + e.opened, 0),
+    appleOnly: tracked.reduce((s, e) => s + e.appleOnly, 0),
+    clicked: tracked.reduce((s, e) => s + e.clicked, 0),
+  };
+}
+
+export interface HourBucket {
+  /** Beginn der Stunde. */
+  start: Date;
+  /** Erste Öffnungen in dieser Stunde. */
+  count: number;
+}
+
+/**
+ * Erste Öffnungen je Stunde ab dem Versandstart, `hours` Stunden lang.
+ * Spätere Öffnungen fallen in die letzte Stunde nicht hinein, sie zählen
+ * im Rückgabewert `later`.
+ */
+export function opensByHour(firstOpens: Date[], from: Date, hours: number): { buckets: HourBucket[]; later: number } {
+  const startMs = Math.floor(from.getTime() / 3_600_000) * 3_600_000;
+  const buckets: HourBucket[] = Array.from({ length: hours }, (_, i) => ({ start: new Date(startMs + i * 3_600_000), count: 0 }));
+  let later = 0;
+  for (const d of firstOpens) {
+    // Uhren von Mailservern gehen manchmal etwas vor: zu früh zählt zur ersten Stunde.
+    const i = Math.max(0, Math.floor((d.getTime() - startMs) / 3_600_000));
+    if (i < hours) buckets[i].count++;
+    else later++;
+  }
+  return { buckets, later };
+}
+
+/** Stunden fürs Diagramm: vom Start bis jetzt, höchstens `max`. */
+export function chartHours(start: Date, max: number, now: Date = new Date()): number {
+  return Math.max(1, Math.min(max, Math.ceil((now.getTime() - start.getTime()) / 3_600_000) + 1));
+}

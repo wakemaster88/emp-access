@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 export interface NewsletterSettings {
   enabled: boolean;
+  trackEngagement: boolean;
   fromEmail: string;
   fromName: string;
   replyTo: string;
@@ -25,7 +26,7 @@ export interface NewsletterSettings {
   logoUrl: string;
 }
 
-type TextKey = Exclude<keyof NewsletterSettings, "enabled">;
+type TextKey = Exclude<keyof NewsletterSettings, "enabled" | "trackEngagement">;
 
 const FIELDS: Array<{ key: TextKey; label: string; hint: string; placeholder?: string; type?: string; max: number }> = [
   { key: "fromEmail", label: "Absender-Adresse", hint: "Muss zur Domain gehören, die in SES bestätigt ist.", placeholder: "newsletter@tuttenbrocksee.com", type: "email", max: 180 },
@@ -67,7 +68,7 @@ export function NewsletterSettingsCard({
   const router = useRouter();
   const [form, setForm] = useState(config);
   const [saving, setSaving] = useState(false);
-  const [switching, setSwitching] = useState(false);
+  const [switching, setSwitching] = useState<"enabled" | "trackEngagement" | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const dirty = ALL_FIELDS.some((f) => form[f.key] !== config[f.key]) || form.consentText !== config.consentText;
@@ -97,8 +98,9 @@ export function NewsletterSettingsCard({
 
   async function save() {
     setSaving(true);
-    const { enabled: _enabled, ...fields } = form;
+    const { enabled: _enabled, trackEngagement: _track, ...fields } = form;
     void _enabled;
+    void _track;
     const result = await put(fields);
     if (result) {
       // Gespeicherte Schreibweise übernehmen (Adressen klein, Links ohne Schrägstrich am Ende).
@@ -113,11 +115,11 @@ export function NewsletterSettingsCard({
     setSaving(false);
   }
 
-  async function toggle(enabled: boolean) {
-    setSwitching(true);
-    setForm((f) => ({ ...f, enabled }));
-    if (!(await put({ enabled }))) setForm((f) => ({ ...f, enabled: !enabled }));
-    setSwitching(false);
+  async function toggle(key: "enabled" | "trackEngagement", value: boolean) {
+    setSwitching(key);
+    setForm((f) => ({ ...f, [key]: value }));
+    if (!(await put({ [key]: value }))) setForm((f) => ({ ...f, [key]: !value }));
+    setSwitching(null);
   }
 
   return (
@@ -142,8 +144,25 @@ export function NewsletterSettingsCard({
           <Switch
             id="nl-enabled"
             checked={form.enabled}
-            disabled={switching || (!form.enabled && !canEnable)}
-            onCheckedChange={(v) => void toggle(v)}
+            disabled={switching !== null || (!form.enabled && !canEnable)}
+            onCheckedChange={(v) => void toggle("enabled", v)}
+          />
+        </div>
+
+        <div className="glass-tile flex min-h-11 items-center justify-between gap-3 px-3 py-2.5">
+          <div className="min-w-0">
+            <Label htmlFor="nl-track">Öffnungen und Klicks zählen</Label>
+            <p className="text-xs text-muted-foreground">
+              Anonym: Jede Mail bekommt ein unsichtbares Zählbild und Links über emp-access, mit einem Zufallskürzel
+              statt der Adresse. Du siehst Zahlen je Aussendung, nie wer geöffnet hat. Gilt für Aussendungen, die du
+              danach startest.
+            </p>
+          </div>
+          <Switch
+            id="nl-track"
+            checked={form.trackEngagement}
+            disabled={switching !== null}
+            onCheckedChange={(v) => void toggle("trackEngagement", v)}
           />
         </div>
 

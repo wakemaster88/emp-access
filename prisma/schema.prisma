@@ -230,6 +230,8 @@ model Account {
   newsletterGroups       NewsletterGroup[]
   newsletterGroupMembers NewsletterGroupMember[]
   newsletterSends        NewsletterSend[]
+  newsletterOpens        NewsletterOpen[]
+  newsletterClicks       NewsletterClick[]
   socialCampaigns        SocialCampaign[]
   socialPosts            SocialPost[]
   socialMetaConnection   SocialMetaConnection?
@@ -5034,6 +5036,10 @@ model NewsletterConfig {
   annyAutoSubscribe Boolean  @default(false)
   /// Letzter Abgleich der Gruppe „Abos aus anny“ mit den Tickets.
   annySyncedAt     DateTime?
+  /// Öffnungen und Klicks anonym zählen (Zählbild und Weiterleitung über
+  /// /nl/o und /nl/k, siehe NewsletterOpen). Gilt für Aussendungen, die
+  /// danach starten.
+  trackEngagement  Boolean  @default(true)
   /// Schlüssel für Bestätigungs- und Abmeldelinks, zufällig je Mandant.
   /// Nie ändern: Abmeldelinks in alten Mails müssen gültig bleiben.
   tokenSecret      String
@@ -5144,7 +5150,12 @@ model NewsletterCampaign {
   /// zur eigenen Website bekommen dann den Kampagnen-Zusatz (utm_…).
   socialCampaignId Int?
   socialCampaign   SocialCampaign?  @relation(fields: [socialCampaignId], references: [id], onDelete: SetNull)
+  /// Beim Start war das Zählen an: Die Mails tragen Zählbild und
+  /// Weiterleitungs-Links. Aussendungen davor haben keine Öffnungszahlen.
+  tracked     Boolean          @default(false)
   sends       NewsletterSend[]
+  opens       NewsletterOpen[]
+  clicks      NewsletterClick[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
@@ -5183,6 +5194,55 @@ model NewsletterSend {
   @@index([sesMessageId])
   @@index([accountId])
   @@index([subscriberId])
+}
+
+/// Öffnungen und Klicks einer Mail, anonym gezählt: Jede Mail einer
+/// Aussendung trägt ein zufälliges Kürzel (mailKey), das nirgends zusammen
+/// mit dem Empfänger gespeichert wird. emp-access weiß so, wie viele Mails
+/// geöffnet wurden, aber nicht, wer geöffnet hat. Code:
+/// src/lib/newsletter/tracking.ts und tracking-store.ts.
+model NewsletterOpen {
+  id            Int                @id @default(autoincrement())
+  accountId     Int
+  account       Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  campaignId    Int
+  campaign      NewsletterCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  mailKey       String
+  /// Erstes Laden des Zählbilds durch ein Mailprogramm.
+  openedAt      DateTime?
+  /// Erstes Laden über den Datenschutz von Apple Mail. Der lädt Bilder schon
+  /// beim Zustellen, auch wenn niemand die Mail öffnet.
+  proxyOpenedAt DateTime?
+  /// Erster Klick auf einen Link dieser Mail (zählt auch als geöffnet).
+  clickedAt     DateTime?
+  /// Wie oft das Bild geladen und wie oft geklickt wurde, mit Wiederholungen.
+  opens         Int                @default(0)
+  clicks        Int                @default(0)
+  lastAt        DateTime           @default(now())
+  createdAt     DateTime           @default(now())
+
+  @@unique([campaignId, mailKey])
+  @@index([accountId])
+}
+
+/// Klicks auf einen Link einer Mail, anonym wie NewsletterOpen.
+model NewsletterClick {
+  id         Int                @id @default(autoincrement())
+  accountId  Int
+  account    Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  campaignId Int
+  campaign   NewsletterCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  mailKey    String
+  /// Ziel des Links, wie er in der Mail stand (mit Kampagnen-Zusatz).
+  url        String
+  /// sha256 der Adresse, gekürzt, für den eindeutigen Index.
+  urlHash    String
+  clicks     Int                @default(1)
+  firstAt    DateTime           @default(now())
+  lastAt     DateTime           @default(now())
+
+  @@unique([campaignId, mailKey, urlHash])
+  @@index([accountId])
 }
 
 /// Kampagne im Modul Social Media (Newsletter › Social Media): ein Anlass wie

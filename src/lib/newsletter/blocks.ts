@@ -148,6 +148,24 @@ export function inlineText(text: string): string {
     .replace(/\*\*([^*\n]{1,500})\*\*/g, "$1");
 }
 
+/**
+ * Beschriftung der Links einer Mail für die Klick-Statistik: Taste = ihr
+ * Text, Bild = „Bild“ mit Alternativtext, Textlink = sein Text. Die erste
+ * Beschriftung je Adresse gewinnt.
+ */
+export function linkLabels(blocks: NewsletterBlock[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const add = (url: string | undefined, label: string) => {
+    if (url && !out.has(url)) out.set(url, label.trim() || url);
+  };
+  for (const b of blocks) {
+    if (b.type === "button") add(b.url, b.label);
+    else if (b.type === "image") add(b.link, b.alt ? `Bild: ${b.alt}` : "Bild");
+    else if (b.type === "text") for (const m of b.text.matchAll(LINK_RE)) add(m[2], m[1].replace(/\*\*/g, ""));
+  }
+  return out;
+}
+
 export interface NewsletterBrand {
   accountName: string;
   /** Hauptfarbe (#RRGGBB) für Tasten und Links. Leer: Petrol der Website. */

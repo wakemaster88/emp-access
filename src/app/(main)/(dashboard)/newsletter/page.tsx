@@ -9,7 +9,8 @@ import { SegmentedLinks } from "@/components/ui/segmented-links";
 import { StatCard } from "@/components/ui/stat-card";
 import { loadSendContext } from "@/lib/newsletter/service";
 import { loadSesStatus } from "@/lib/newsletter/ses-status";
-import { campaignStats } from "@/lib/newsletter/stats";
+import { campaignStats, engagementSummary } from "@/lib/newsletter/stats";
+import { loadEngagement } from "@/lib/newsletter/tracking-store";
 import { berlinDateTime } from "@/lib/newsletter/format";
 import {
   CAMPAIGN_STATUS_LABEL, SUBSCRIBER_STATUSES, SUBSCRIBER_STATUS_LABEL, defaultConsentText,
@@ -87,10 +88,10 @@ export default async function NewsletterPage({
       where: { accountId },
       orderBy: { createdAt: "desc" },
       take: 100,
-      select: { id: true, subject: true, status: true, createdAt: true, queuedAt: true, finishedAt: true, lastError: true },
+      select: { id: true, subject: true, status: true, createdAt: true, queuedAt: true, finishedAt: true, lastError: true, tracked: true },
     });
     const ids = campaigns.map((c) => c.id);
-    const [sendGroups, unsubGroups] = ids.length
+    const [sendGroups, unsubGroups, engagement] = ids.length
       ? await Promise.all([
           db.newsletterSend.groupBy({ by: ["campaignId", "status"], where: { accountId, campaignId: { in: ids } }, _count: { _all: true } }),
           db.newsletterSend.groupBy({
@@ -98,14 +99,16 @@ export default async function NewsletterPage({
             where: { accountId, campaignId: { in: ids }, unsubscribedAt: { not: null } },
             _count: { _all: true },
           }),
+          loadEngagement(db, accountId, campaigns.filter((c) => c.tracked).map((c) => c.id)),
         ])
-      : [[], []];
+      : [[], [], new Map()];
     const rows: CampaignRow[] = campaigns.map((c) => {
       const stats = campaignStats(
         sendGroups.filter((g) => g.campaignId === c.id).map((g) => ({ status: g.status, count: g._count._all })),
         unsubGroups.find((g) => g.campaignId === c.id)?._count._all ?? 0,
       );
       const status = c.status as CampaignStatus;
+      const e = engagementSummary(stats, engagement.get(c.id), c.tracked);
       return {
         id: c.id,
         subject: c.subject,
@@ -121,6 +124,10 @@ export default async function NewsletterPage({
         delivered: stats.delivered,
         sent: stats.sent,
         progress: stats.progress,
+        tracked: e.tracked,
+        opened: e.opened,
+        clicked: e.clicked,
+        engagementBase: e.base,
         hasError: !!c.lastError && (status === "QUEUED" || status === "SENDING"),
       };
     });
@@ -254,6 +261,7 @@ export default async function NewsletterPage({
         <NewsletterSettingsCard
           config={{
             enabled: ctx.config.enabled,
+            trackEngagement: ctx.config.trackEngagement,
             fromEmail: ctx.config.fromEmail ?? "",
             fromName: ctx.config.fromName ?? "",
             replyTo: ctx.config.replyTo ?? "",
