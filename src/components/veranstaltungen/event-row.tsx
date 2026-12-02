@@ -24,6 +24,8 @@ export interface EventRowData {
   billed: boolean;
   past: boolean;
   extrasTotalCents: number;
+  /** Raummiete plus Zusatzleistungen netto. */
+  totalCents?: number;
   documents: { kind: VenueDocumentKind }[];
   partnerName?: string | null;
 }
@@ -54,7 +56,7 @@ export function groupByMonth<T extends { date: string }>(rows: T[]): Array<{ mon
 
 /**
  * Eine Zeile der Terminliste: Tag als Kachel, Titel, Raum und Zeit, darunter
- * Personen, Zusatzleistungen und welche Dokumente schon da sind.
+ * Personen, Betrag netto und welche Dokumente schon da sind.
  */
 export function EventRow({ event, showArea, onOpen }: { event: EventRowData; showArea: boolean; onOpen: () => void }) {
   const [, m, d] = event.date.split("-");
@@ -84,7 +86,7 @@ export function EventRow({ event, showArea, onOpen }: { event: EventRowData; sho
         <span className="mt-1 flex flex-wrap items-center gap-1">
           <span className="mr-1 text-xs text-muted-foreground tabular-nums">
             {guests}
-            {event.extrasTotalCents > 0 ? ` · Extras ${formatEuro(event.extrasTotalCents)}` : ""}
+            {(event.totalCents ?? event.extrasTotalCents) > 0 ? ` · ${formatEuro(event.totalCents ?? event.extrasTotalCents)} netto` : ""}
           </span>
           <Badge variant={STATUS_VARIANT[event.status]} className="sm:hidden">{STATUS_LABEL[event.status]}</Badge>
           {event.billed && <Badge variant="info" className="sm:hidden">Abgerechnet</Badge>}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  CalendarPlus, CheckCircle2, FileText, Loader2, PartyPopper, Pencil, Users, XCircle,
+  CalendarCheck, CalendarPlus, Check, CheckCircle2, FileText, Info, Loader2, PartyPopper, Pencil, Users, XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,14 @@ import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import {
   billableGuests,
+  blocksOnDay,
   DOCUMENT_KIND_LABEL,
   extraLineCents,
   formatEuro,
   formatEventDay,
   formatEventTime,
+  formatExtraPrice,
   STATUS_LABEL,
-  UNIT_LABEL,
 } from "@/lib/venue-event-rules";
 import type { PartnerEvent } from "@/lib/venue-events";
 import {
@@ -108,6 +109,7 @@ export function PartnerPortalClient({
 
   const next = upcoming[0] ?? null;
   const venueTitle = venueNames.length === 1 ? venueNames[0] : "Veranstaltungen";
+  const hasInfo = !!data && data.venues.some((v) => hasVenueInfo(v, data.extras));
   const showTabsCalendar = !wide;
   const view: Tab = !showTabsCalendar && tab === "calendar" ? "mine" : tab;
   const startNew = () => { setSuccess(null); setOpen("new"); };
@@ -144,9 +146,12 @@ export function PartnerPortalClient({
             Hier tragt ihr eure Veranstaltungen ein, meldet die Personenzahl, wählt Zusatzleistungen und findet Auftragsbestätigung und Rechnungen.
           </p>
           {data && data.venues.length > 0 && (
-            <button type="button" className="pp-cta" onClick={startNew}>
-              <CalendarPlus aria-hidden /> Veranstaltung eintragen
-            </button>
+            <div className="pp-actions">
+              <button type="button" className="pp-cta" onClick={startNew}>
+                <CalendarPlus aria-hidden /> Veranstaltung eintragen
+              </button>
+              {hasInfo && <a className="pp-link" href="#leistungen">Leistungen und Preise</a>}
+            </div>
           )}
         </div>
       </header>
@@ -219,7 +224,7 @@ export function PartnerPortalClient({
                       <EmptyState
                         icon={PartyPopper}
                         title="Noch keine Veranstaltung eingetragen"
-                        description="Tragt Datum, Uhrzeit und Personenzahl ein. Der Raum ist dann für euch geblockt, wir bestätigen mit der Auftragsbestätigung."
+                        description="Tragt Anlass, Datum, Uhrzeit und Personenzahl ein. Der Raum ist dann für euch geblockt, wir bestätigen mit der Auftragsbestätigung."
                         action={<Button onClick={startNew} className="max-sm:h-11"><CalendarPlus /> Veranstaltung eintragen</Button>}
                       />
                     ) : groupByMonth(upcoming).map((g) => (
@@ -247,9 +252,16 @@ export function PartnerPortalClient({
                   </CardContent>
                 </Card>
               )}
+
+              {!wide && <VenueInfoCard venues={data.venues} extras={data.extras} />}
             </div>
 
-            {wide && <OccupancyCard data={data} onOpen={(e) => setOpen(e)} />}
+            {wide && (
+              <div className="min-w-0 space-y-4">
+                <OccupancyCard data={data} onOpen={(e) => setOpen(e)} />
+                <VenueInfoCard venues={data.venues} extras={data.extras} />
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -292,6 +304,126 @@ function SkylineArt() {
       <path d="M298 40v-10h10v10M330 40v-14M326 26h8M362 40v-10h10v10" />
       <path d="M170 74h12M196 74h12M220 74h12M170 96h12M196 96h12M220 96h12M290 60h14M318 60h14M346 60h14M374 60h14M290 84h14M318 84h14M346 84h14M374 84h14M88 86h10M108 86h10M88 108h10M108 108h10M500 94h12M528 94h12M500 116h12M528 116h12" />
     </svg>
+  );
+}
+
+function hasVenueInfo(v: VenueOption, extras: ExtraOption[]): boolean {
+  return v.pricePerPersonCents != null || (v.included?.length ?? 0) > 0 || (v.terms?.length ?? 0) > 0 || extras.some((x) => x.areaId === v.id);
+}
+
+/**
+ * Was der Raum kostet, was im Preis steckt, was ihr dazubuchen könnt und
+ * welche Bedingungen gelten. Pflegt das Team unter Veranstaltungen ·
+ * Einstellungen (Raum und Zusatzleistungen).
+ */
+function VenueInfoCard({ venues, extras }: { venues: VenueOption[]; extras: ExtraOption[] }) {
+  const list = venues.filter((v) => hasVenueInfo(v, extras));
+  if (list.length === 0) return null;
+  return (
+    <Card id="leistungen" className="scroll-mt-4">
+      <CardHeader>
+        <CardTitle>Leistungen und Preise</CardTitle>
+        <CardDescription>Was im Preis steckt, was ihr dazubuchen könnt und was gilt. Alle Preise netto zzgl. MwSt.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {list.map((v) => {
+          const own = extras.filter((x) => x.areaId === v.id);
+          return (
+            <section key={v.id} className="space-y-4" aria-label={v.name}>
+              {list.length > 1 && <h3 className="text-base font-semibold">{v.name}</h3>}
+              {(v.pricePerPersonCents != null || v.capacity != null) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {v.pricePerPersonCents != null && (
+                    <div className="glass-tile min-w-0 px-3 py-2.5">
+                      <p className="text-xs text-muted-foreground">Raummiete</p>
+                      <p className="text-lg leading-tight font-semibold tabular-nums">{formatEuro(v.pricePerPersonCents)}</p>
+                      <p className="text-xs text-muted-foreground">je Person</p>
+                    </div>
+                  )}
+                  {v.capacity != null && (
+                    <div className="glass-tile min-w-0 px-3 py-2.5">
+                      <p className="text-xs text-muted-foreground">Personen</p>
+                      <p className="text-lg leading-tight font-semibold tabular-nums">bis {v.capacity}</p>
+                      <p className="text-xs text-muted-foreground">{v.bufferMinutes > 0 ? `${v.bufferMinutes} Min. Auf- und Abbau` : "je Veranstaltung"}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(v.included?.length ?? 0) > 0 && (
+                <div className="space-y-2">
+                  <SectionHeading title="Im Preis enthalten" />
+                  <ul className="space-y-1.5 text-sm">
+                    {v.included!.map((line, i) => (
+                      <li key={i} className="flex gap-2">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                        <span className="min-w-0">{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {own.length > 0 && (
+                <div className="space-y-2">
+                  <SectionHeading title="Zusatzleistungen" description="Wählt ihr beim Eintragen mit aus." />
+                  <div className="glass-tile divide-y divide-border">
+                    {own.map((x) => (
+                      <div key={x.id} className="px-3 py-2.5 text-sm">
+                        <p className="font-medium">{x.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatExtraPrice(x)}{x.description ? ` · ${x.description}` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(v.terms?.length ?? 0) > 0 && (
+                <div className="space-y-2">
+                  <SectionHeading title="Bedingungen" />
+                  <ul className="space-y-1.5 text-sm text-muted-foreground">
+                    {v.terms!.map((line, i) => (
+                      <li key={i} className="flex gap-2">
+                        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                        <span className="min-w-0">{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Was am gewählten Tag im Raum schon belegt ist (eigene und fremde Termine). */
+function DayAvailability({ data, areaId, date, excludeId }: { data: PortalData; areaId: number; date: string; excludeId: number | null }) {
+  if (!areaId || !date) return null;
+  const venue = data.venues.find((v) => v.id === areaId);
+  const rows = [
+    ...data.events
+      .filter((e) => e.status !== "CANCELED" && e.id !== excludeId)
+      .map((e) => ({ areaId: e.areaId, date: e.date, startTime: e.startTime, endTime: e.endTime, title: e.title as string | null })),
+    ...data.busy.map((b) => ({ ...b, title: null as string | null })),
+  ];
+  const blocks = blocksOnDay(rows, areaId, date);
+  if (blocks.length === 0) {
+    return (
+      <p className="-mt-2 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400" role="status">
+        <CalendarCheck className="size-3.5 shrink-0" aria-hidden /> An diesem Tag ist noch nichts belegt.
+      </p>
+    );
+  }
+  const times = blocks.map((b) => (b.fromPrevDay ? `bis ${b.endTime} Uhr (vom Vortag)` : formatEventTime(b.startTime, b.endTime) + (b.title ? ` (${b.title})` : ""))).join(", ");
+  return (
+    <Notice tone="warning" icon={CalendarCheck} title="An diesem Tag ist schon etwas belegt" compact role="status">
+      {times}.{venue && venue.bufferMinutes > 0 ? ` Dazwischen bleiben je ${venue.bufferMinutes} Min. für Auf- und Abbau frei.` : ""}
+    </Notice>
   );
 }
 
@@ -448,7 +580,16 @@ function PartnerEventDialog({
         <div className="max-h-[62dvh] space-y-5 overflow-y-auto">
           {mode === "edit" ? (
             <>
-              <EventFormFields idPrefix="pp" form={form} onChange={setForm} venues={data.venues} extras={data.extras} booked={event?.extras ?? []} />
+              <EventFormFields
+                idPrefix="pp"
+                form={form}
+                onChange={setForm}
+                venues={data.venues}
+                extras={data.extras}
+                booked={event?.extras ?? []}
+                rentPerPersonCents={event?.rentPerPersonCents ?? undefined}
+                dateHint={<DayAvailability data={data} areaId={Number(form.areaId)} date={form.date} excludeId={event?.id ?? null} />}
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="pp-by">Eingetragen von *</Label>
                 <Input id="pp-by" value={byName} onChange={(e) => setByName(e.target.value)} maxLength={120} placeholder="Vor- und Nachname"
@@ -474,22 +615,34 @@ function PartnerEventDialog({
                     <span className="font-medium tabular-nums">{event.actualGuests}</span>
                   </div>
                 )}
+                {event.rentPerPersonCents != null && (
+                  <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                    <span className="min-w-0">
+                      <span className="block truncate">Raummiete</span>
+                      <span className="block text-xs text-muted-foreground">{guestsForBilling} × {formatEuro(event.rentPerPersonCents)}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums">{formatEuro(event.rentCents)}</span>
+                  </div>
+                )}
                 {event.extras.map((x, i) => (
                   <div key={i} className="flex items-center justify-between gap-3 px-3 py-2.5">
                     <span className="min-w-0">
                       <span className="block truncate">{x.name}{x.unit === "PER_PIECE" ? ` × ${x.quantity}` : ""}</span>
-                      <span className="block text-xs text-muted-foreground">{formatEuro(x.unitPriceCents)} {UNIT_LABEL[x.unit]}</span>
+                      {!x.priceOnRequest && (
+                        <span className="block text-xs text-muted-foreground">{formatExtraPrice({ unit: x.unit, priceCents: x.unitPriceCents })}</span>
+                      )}
                     </span>
-                    <span className="shrink-0 tabular-nums">{formatEuro(extraLineCents(x, guestsForBilling))}</span>
+                    <span className="shrink-0 tabular-nums">{x.priceOnRequest ? "nach Absprache" : formatEuro(extraLineCents(x, guestsForBilling))}</span>
                   </div>
                 ))}
-                {event.extras.length > 0 && (
+                {(event.rentPerPersonCents != null || event.extras.length > 0) && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2.5 font-semibold">
-                    <span>Zusatzleistungen netto</span>
-                    <span className="tabular-nums">{formatEuro(event.extrasTotalCents)}</span>
+                    <span>Summe netto</span>
+                    <span className="tabular-nums">{formatEuro(event.totalCents)}</span>
                   </div>
                 )}
               </div>
+              {event.hasPriceOnRequest && <p className="-mt-3 text-xs text-muted-foreground">Dazu kommen Leistungen nach Absprache.</p>}
               {event.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{event.note}</p>}
 
               <div className="space-y-2">
@@ -522,7 +675,7 @@ function PartnerEventDialog({
                     <Input id="pp-actual" inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value)} className="max-sm:h-11" />
                     <Button onClick={reportGuests} disabled={busy} className="max-sm:h-11">Melden</Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">Danach rechnen wir Leistungen je Person ab.</p>
+                  <p className="text-xs text-muted-foreground">Danach rechnen wir Raummiete und Leistungen je Person ab.</p>
                 </div>
               )}
               {!event.canEdit && event.reason && event.status !== "CANCELED" && (

@@ -10,6 +10,7 @@ import {
   notifyStaff,
   saveEvent,
   serializeEventForPartner,
+  serializeVenue,
 } from "@/lib/venue-events";
 import { eventInputSchema } from "@/lib/venue-event-rules";
 
@@ -36,7 +37,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
     loadVenues(partner.accountId, partner.areaIds),
     prisma.venueExtra.findMany({
       where: { accountId: partner.accountId, areaId: { in: partner.areaIds }, active: true },
-      select: { id: true, areaId: true, name: true, description: true, priceCents: true, unit: true },
+      select: { id: true, areaId: true, name: true, description: true, priceCents: true, unit: true, priceOnRequest: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
     prisma.venueEvent.findMany({
@@ -65,7 +66,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
       editLockHours: partner.editLockHours,
       horizon: { from: today, to: horizonEnd },
     },
-    venues: venues.map((v) => ({ id: v.id, name: v.name, bufferMinutes: v.eventBufferMinutes, capacity: v.eventCapacity })),
+    venues: venues.map(serializeVenue),
     extras,
     events: events.map((e) => serializeEventForPartner(e, partner.editLockHours)),
     busy,

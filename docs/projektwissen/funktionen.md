@@ -702,6 +702,20 @@ Für die Rooftop Lounge und andere Räume, die für Feiern belegt werden.
   Personen → Push an alle Team-Geräte und Mail an „E-Mail an uns“. Wir
   bestätigen, sagen ab oder laden ein Dokument hoch → Mail an den Partner,
   ohne Anhang, nur mit Link. Verlauf je Termin (`VenueEventChange`).
+- Raummiete und Konditionen (02.12.2026): Je Raum eine Raummiete netto je
+  Person (`AccessArea.eventPricePerPersonCents`) sowie „Im Preis enthalten“
+  und „Bedingungen“ als Freitext, eine Zeile je Punkt (`eventIncluded`,
+  `eventTerms`). Partner-Termine speichern die Raummiete beim Eintragen als
+  Schnappschuss (`VenueEvent.rentPerPersonCents`); eigene Termine haben
+  keine. Abgerechnet wird nach der tatsächlichen, sonst der geplanten
+  Personenzahl. Zusatzleistungen können „Preis nach Absprache“ sein
+  (`priceOnRequest`, auch als Schnappschuss je Termin); sie zählen in keine
+  Summe.
+- Partnerzugang als Buchungsseite: Karte „Leistungen und Preise“ (Raummiete,
+  Personen, Inklusivleistungen, Zusatzleistungen, Bedingungen; Sprunglink im
+  Kopf), beim Eintragen voraussichtliche Kosten (Raummiete plus
+  Zusatzleistungen netto) und ein Hinweis, was am gewählten Tag schon belegt
+  ist. Das Feld „Titel“ heißt jetzt „Anlass“.
 - Rechte: Termine sehen und pflegen darf jedes Team-Konto; Räume, Preise,
   Partner-Links und Dokumente nur Admins.
 - Datenschutz: Beim Termin nur Titel, optional Veranstalter (Firma) und

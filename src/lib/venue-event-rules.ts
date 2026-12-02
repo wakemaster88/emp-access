@@ -83,20 +83,49 @@ export function billableGuests(e: { guestCount: number; actualGuests: number | n
   return e.actualGuests ?? e.guestCount;
 }
 
+/** Anzeige fuer Leistungen ohne festen Betrag. */
+export const PRICE_ON_REQUEST_LABEL = "Preis nach Absprache";
+
+/** Zusatzleistung als Zeile; „Preis nach Absprache“ zaehlt mit 0. */
 export function extraLineCents(
-  line: { unit: VenueExtraUnit; unitPriceCents: number; quantity: number },
+  line: { unit: VenueExtraUnit; unitPriceCents: number; quantity: number; priceOnRequest?: boolean },
   guests: number,
 ): number {
+  if (line.priceOnRequest) return 0;
   if (line.unit === "PER_PERSON") return line.unitPriceCents * Math.max(0, guests);
   if (line.unit === "PER_PIECE") return line.unitPriceCents * Math.max(0, line.quantity);
   return line.unitPriceCents;
 }
 
 export function extrasTotalCents(
-  lines: Array<{ unit: VenueExtraUnit; unitPriceCents: number; quantity: number }>,
+  lines: Array<{ unit: VenueExtraUnit; unitPriceCents: number; quantity: number; priceOnRequest?: boolean }>,
   guests: number,
 ): number {
   return lines.reduce((sum, l) => sum + extraLineCents(l, guests), 0);
+}
+
+/** Preis einer Leistung zur Anzeige: „15,00 € je Person“ oder „Preis nach Absprache“. */
+export function formatExtraPrice(x: { unit: VenueExtraUnit; priceCents: number; priceOnRequest?: boolean }): string {
+  return x.priceOnRequest ? PRICE_ON_REQUEST_LABEL : `${formatEuro(x.priceCents)} ${UNIT_LABEL[x.unit]}`;
+}
+
+/** Raummiete eines Termins: Preis je Person mal abzurechnende Personen. */
+export function rentCents(e: { rentPerPersonCents: number | null; guestCount: number; actualGuests: number | null }): number {
+  if (e.rentPerPersonCents == null) return 0;
+  return e.rentPerPersonCents * Math.max(0, billableGuests(e));
+}
+
+/**
+ * Freitext mit einem Punkt je Zeile (Inklusivleistungen, Bedingungen) als
+ * Liste; leere Zeilen und Aufzaehlungszeichen am Anfang fallen weg.
+ */
+export function splitLines(text: string | null | undefined, max = 40): string[] {
+  if (!text) return [];
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean)
+    .slice(0, max);
 }
 
 export interface PartnerEditState {
@@ -128,6 +157,24 @@ export function partnerEditState(
     canReportGuests: true,
     reason: canEdit ? null : `Ab ${editLockHours} Std. vor Beginn ändern wir nur noch auf Zuruf. Die tatsächliche Personenzahl könnt ihr weiter melden.`,
   };
+}
+
+/**
+ * Belegungen eines Raums an einem Tag: Beginn an dem Tag, oder am Vortag
+ * begonnen und ueber Mitternacht hinein. Sortiert nach Beginn.
+ */
+export function blocksOnDay<T extends { areaId: number; date: string; startTime: string; endTime: string }>(
+  rows: T[],
+  areaId: number,
+  date: string,
+): Array<T & { fromPrevDay: boolean }> {
+  if (!YMD.test(date)) return [];
+  const [y, m, d] = date.split("-").map(Number);
+  const prev = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  return rows
+    .filter((r) => r.areaId === areaId && (r.date === date || (r.date === prev && r.endTime <= r.startTime)))
+    .map((r) => ({ ...r, fromPrevDay: r.date !== date }))
+    .sort((a, b) => (a.fromPrevDay === b.fromPrevDay ? a.startTime.localeCompare(b.startTime) : a.fromPrevDay ? -1 : 1));
 }
 
 /** Euro-Betrag zur Anzeige. */
@@ -165,7 +212,7 @@ export const extraSelectionSchema = z.object({
 /** Termin anlegen/aendern (Partner und Backoffice). */
 export const eventInputSchema = z.object({
   areaId: z.coerce.number().int().positive(),
-  title: z.string().trim().min(1, "Bitte einen Titel angeben").max(120),
+  title: z.string().trim().min(1, "Bitte den Anlass angeben").max(120),
   hostName: optionalText(120),
   date: z.string().regex(YMD, "Ungültiges Datum"),
   startTime: z.string().regex(HM, "Ungültige Uhrzeit"),
@@ -191,6 +238,8 @@ export const extraSchema = z.object({
   description: optionalText(500),
   priceCents: z.coerce.number().int().min(0).max(100_000_000),
   unit: z.enum(["FLAT", "PER_PERSON", "PER_PIECE"]),
+  /** Kein fester Betrag; der Preis wird dann ignoriert. */
+  priceOnRequest: z.boolean().default(false),
   active: z.boolean().default(true),
   sortOrder: z.coerce.number().int().min(0).max(10_000).default(0),
 });
@@ -213,7 +262,7 @@ export function describeChanges(
   after: { title: string; date: string; startTime: string; endTime: string; guestCount: number; extrasKey: string },
 ): string[] {
   const out: string[] = [];
-  if (before.title !== after.title) out.push(`Titel „${after.title}“`);
+  if (before.title !== after.title) out.push(`Anlass „${after.title}“`);
   if (before.date !== after.date || before.startTime !== after.startTime || before.endTime !== after.endTime) {
     out.push(`Zeit ${formatEventDay(after.date)} ${formatEventTime(after.startTime, after.endTime)}`);
   }

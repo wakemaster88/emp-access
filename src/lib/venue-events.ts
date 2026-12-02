@@ -27,6 +27,8 @@ import {
   MAX_EVENT_HOURS,
   overlapsWithBuffer,
   partnerEditState,
+  rentCents,
+  splitLines,
   type EventInput,
   type VenueDocumentKind,
   type VenueEventStatus,
@@ -55,10 +57,27 @@ export type PortalPartner = NonNullable<Awaited<ReturnType<typeof loadPortalPart
 export async function loadVenues(accountId: number, onlyIds?: number[]) {
   return prisma.accessArea.findMany({
     where: { accountId, eventVenue: true, ...(onlyIds ? { id: { in: onlyIds } } : {}) },
-    select: { id: true, name: true, eventBufferMinutes: true, eventCapacity: true },
+    select: {
+      id: true, name: true, eventBufferMinutes: true, eventCapacity: true,
+      eventPricePerPersonCents: true, eventIncluded: true, eventTerms: true,
+    },
     orderBy: { name: "asc" },
   });
 }
+
+/** Raum fuer Formulare und Partnerzugang: Kapazitaet, Raummiete, Leistungen, Bedingungen. */
+export function serializeVenue(v: Awaited<ReturnType<typeof loadVenues>>[number]) {
+  return {
+    id: v.id,
+    name: v.name,
+    bufferMinutes: v.eventBufferMinutes,
+    capacity: v.eventCapacity,
+    pricePerPersonCents: v.eventPricePerPersonCents,
+    included: splitLines(v.eventIncluded),
+    terms: splitLines(v.eventTerms),
+  };
+}
+export type VenueInfo = ReturnType<typeof serializeVenue>;
 
 /** Volle Termin-Zeile mit allem, was die Ansichten brauchen. */
 export const eventInclude = {
@@ -79,6 +98,16 @@ function hasFinalInvoice(e: { documents: { kind: VenueDocumentKind }[] }): boole
 
 function serializeBase(e: EventRow) {
   const guests = billableGuests(e);
+  const extras = e.extras.map((x) => ({
+    extraId: x.extraId,
+    name: x.name,
+    unit: x.unit as VenueExtraUnit,
+    unitPriceCents: x.unitPriceCents,
+    priceOnRequest: x.priceOnRequest,
+    quantity: x.quantity,
+  }));
+  const extrasCents = extrasTotalCents(extras, guests);
+  const rent = rentCents(e);
   return {
     id: e.id,
     areaId: e.areaId,
@@ -98,17 +127,14 @@ function serializeBase(e: EventRow) {
     createdByName: e.createdByName,
     billed: !!e.billedAt,
     past: e.endDate.getTime() <= Date.now(),
-    extras: e.extras.map((x) => ({
-      extraId: x.extraId,
-      name: x.name,
-      unit: x.unit as VenueExtraUnit,
-      unitPriceCents: x.unitPriceCents,
-      quantity: x.quantity,
-    })),
-    extrasTotalCents: extrasTotalCents(
-      e.extras.map((x) => ({ unit: x.unit as VenueExtraUnit, unitPriceCents: x.unitPriceCents, quantity: x.quantity })),
-      guests,
-    ),
+    extras,
+    extrasTotalCents: extrasCents,
+    /** Raummiete je Person (Schnappschuss), NULL = keine. */
+    rentPerPersonCents: e.rentPerPersonCents,
+    rentCents: rent,
+    /** Raummiete plus Zusatzleistungen netto, ohne Leistungen nach Absprache. */
+    totalCents: rent + extrasCents,
+    hasPriceOnRequest: extras.some((x) => x.priceOnRequest),
     documents: e.documents.map((d) => ({
       id: d.id,
       kind: d.kind as VenueDocumentKind,
@@ -204,7 +230,7 @@ export async function saveEvent(opts: SaveOptions): Promise<SaveResult> {
 
   const area = await prisma.accessArea.findFirst({
     where: { id: input.areaId, accountId, eventVenue: true },
-    select: { id: true, name: true, eventBufferMinutes: true, eventCapacity: true },
+    select: { id: true, name: true, eventBufferMinutes: true, eventCapacity: true, eventPricePerPersonCents: true },
   });
   if (!area) return { ok: false, status: 400, error: "Diesen Raum gibt es nicht (mehr)." };
 
@@ -242,7 +268,9 @@ export async function saveEvent(opts: SaveOptions): Promise<SaveResult> {
       // Zusatzleistungen, die schon gebucht sind, behalten ihren alten Preis
       // (und bleiben auch, wenn sie inzwischen ausgeblendet sind).
       const previous = new Map((existing?.extras ?? []).filter((x) => x.extraId != null).map((x) => [x.extraId!, x]));
-      const lines: Array<{ extraId: number; name: string; unit: VenueExtraUnit; unitPriceCents: number; quantity: number }> = [];
+      const lines: Array<{
+        extraId: number; name: string; unit: VenueExtraUnit; unitPriceCents: number; priceOnRequest: boolean; quantity: number;
+      }> = [];
       for (const sel of input.extras) {
         const prev = previous.get(sel.extraId);
         const cat = byId.get(sel.extraId);
@@ -253,6 +281,7 @@ export async function saveEvent(opts: SaveOptions): Promise<SaveResult> {
           name: prev?.name ?? cat!.name,
           unit,
           unitPriceCents: prev?.unitPriceCents ?? cat!.priceCents,
+          priceOnRequest: prev?.priceOnRequest ?? cat!.priceOnRequest,
           quantity: unit === "PER_PIECE" ? sel.quantity : 1,
         });
       }
@@ -278,6 +307,16 @@ export async function saveEvent(opts: SaveOptions): Promise<SaveResult> {
         } as const;
       }
 
+      // Raummiete je Person gilt nur fuer Partner-Termine. Sie wird beim
+      // Eintragen aus dem Raum uebernommen und bleibt danach stehen, ausser
+      // der Raum wechselt (oder es gab noch keine).
+      const forPartner = existing ? existing.partnerId != null : opts.partnerId != null;
+      const rentPerPersonCents = !forPartner
+        ? null
+        : existing && existing.areaId === area.id && existing.rentPerPersonCents != null
+          ? existing.rentPerPersonCents
+          : area.eventPricePerPersonCents;
+
       const data = {
         areaId: area.id,
         title: input.title,
@@ -288,6 +327,7 @@ export async function saveEvent(opts: SaveOptions): Promise<SaveResult> {
         startDate: times.startDate,
         endDate: times.endDate,
         guestCount: input.guestCount,
+        rentPerPersonCents,
         note: input.note,
         ...(opts.internalNote !== undefined ? { internalNote: opts.internalNote } : {}),
         ...(opts.reopen ? { status: "RESERVED" as const, canceledAt: null, canceledBy: null } : {}),
