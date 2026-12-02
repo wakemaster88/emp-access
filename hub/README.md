@@ -378,8 +378,17 @@ ein Mac Studio im Technikraum, Betrieb siehe
   90 Tage ab letzter Sichtung, höchstens 200, Logik in
   `delivery-plates-rules.ts`). Beim nächsten Besuch meldet er den
   Lieferdienst schon am Kennzeichen, auch wenn die Aufschrift (frontal)
-  nicht lesbar ist. Ein gemerktes Kennzeichen öffnet nie das Tor; dafür das
-  Kennzeichen als freigegebenes Fahrzeug eintragen.
+  nicht lesbar ist. Tor öffnen (Kamera-Einstellung „Erkennen und Tor
+  öffnen“, Regeln in `delivery-gate-rules.ts`): nur für die gewählten Marken
+  („Tor öffnen für“), im Zeitfenster, nach einer Öffnung 5 min Sperrzeit und
+  eine Stunde lang nicht für dasselbe Kennzeichen (Ausfahrt). Mit „Erst beim
+  Klingeln öffnen“ (Standard) merkt sich der Hub den Treffer und öffnet, wenn
+  an der DoorBird des Tors binnen `HUB_DELIVERY_BELL_WAIT_S` (180 s)
+  geklingelt wird (`doorbell-bus.ts`); ohne öffnet eine sicher gelesene
+  Aufschrift sofort. Ein gemerktes Kennzeichen allein öffnet nur mit Klingel
+  und erst nach 2 früheren Besuchen. Jede Öffnung und jeder Fehlversuch geht
+  an `POST /api/hub/delivery-gate` (Geräte-Protokoll, Sichtung „Tor
+  geöffnet“, Push statt „Es hat geklingelt“).
 - **Log-Abruf**: Task `HUB_LOG` liefert Ausschnitte von `emp-hub.log`,
   `emp-hub.error.log` oder der Diagnose an die Cloud (Netzwerk → Lokaler Hub
   → „Log abrufen“): Dateiende, ab Zeitpunkt (Binärsuche über die

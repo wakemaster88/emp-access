@@ -28,6 +28,7 @@ import {
   Plus, Pencil, Trash2, Loader2, Car, History, Play, CheckCircle2, XCircle, Cctv, Link2, UserPlus, DoorOpen, ParkingSquare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { deliveryBrandLabel } from "@/lib/delivery-brands";
 import { ParkingLot } from "./parking-lot";
 import type { ParkingCamMatch, ParkingSnapshot } from "@/lib/parking";
 
@@ -38,6 +39,10 @@ export interface SightingRow {
   matched: boolean;
   shellyTriggered: boolean;
   shellyOk: boolean | null;
+  /** Lieferdienst an der Aufschrift oder am Kennzeichen erkannt (z. B. "DHL"). */
+  deliveryBrand?: string | null;
+  /** Hub hat für den Lieferdienst das Tor geöffnet. */
+  deliveryOpened?: boolean;
   seenAt: string;
   hasSnapshot: boolean;
   /** Halteverbot: Ausschnitt in voller Auflösung (fehlt bei älteren Sichtungen). */
@@ -548,12 +553,23 @@ export function VehiclesClient({
                         <TableCell className="font-mono text-sm">
                           {s.plate ?? <span className="text-muted-foreground">–</span>}
                           <div className="mt-0.5 font-sans text-xs whitespace-normal text-muted-foreground sm:hidden">
-                            <p>{s.allowedVehicle?.name ?? "unbekannt"}</p>
+                            <p>
+                              {s.allowedVehicle?.name ?? (s.deliveryBrand ? deliveryBrandLabel(s.deliveryBrand) : "unbekannt")}
+                              {s.deliveryOpened && " · Tor geöffnet"}
+                            </p>
                             <p>{new Date(s.seenAt).toLocaleString("de-DE")}</p>
                           </div>
                         </TableCell>
                         <TableCell className="text-sm max-sm:hidden">
-                          {s.allowedVehicle?.name ?? <span className="text-muted-foreground">unbekannt</span>}
+                          {s.allowedVehicle?.name ??
+                            (s.deliveryBrand ? (
+                              deliveryBrandLabel(s.deliveryBrand)
+                            ) : (
+                              <span className="text-muted-foreground">unbekannt</span>
+                            ))}
+                          {s.deliveryOpened && (
+                            <Badge variant="success" className="ml-1.5 text-xs">Tor geöffnet</Badge>
+                          )}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
                           {s.camera?.name ?? "–"}

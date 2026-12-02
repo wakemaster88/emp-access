@@ -20,6 +20,8 @@ export type DeviceActionSource =
   | "skill"
   | "regel"
   | "mcp"
+  /** Hub hat das Tor für einen erkannten Lieferdienst geöffnet (hub/src/delivery.ts). */
+  | "lieferdienst"
   | "unbekannt";
 
 /**

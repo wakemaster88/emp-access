@@ -12,6 +12,8 @@ const base = {
   deliveryMode: null,
   deliveryFrom: null,
   deliveryTo: null,
+  deliveryBrands: null,
+  deliveryBell: true,
   sentinelMode: null,
 };
 const tri = [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]];
@@ -59,6 +61,23 @@ test("Lieferdienste: Modus und Zeitfenster pruefen", () => {
   }
   const off = mergeDetectionSettings({ ...base, deliveryMode: "OPEN" }, { deliveryMode: null });
   assert.ok("settings" in off && off.settings.deliveryMode === null);
+});
+
+test("Lieferdienste: Marken zum Öffnen und Klingel-Bestätigung", () => {
+  const r = mergeDetectionSettings(base, { deliveryMode: "OPEN", deliveryBrands: ["DHL"], deliveryBell: false });
+  assert.ok("settings" in r);
+  if ("settings" in r) {
+    assert.equal(r.settings.deliveryBrands, "DHL");
+    assert.equal(r.settings.deliveryBell, false);
+  }
+  // Ohne Angabe bleibt der gespeicherte Wert (ab Werk: alle Marken, Klingel an).
+  const keep = mergeDetectionSettings({ ...base, deliveryBrands: "DHL,UPS" }, { deliveryMode: "OPEN" });
+  assert.ok("settings" in keep && keep.settings.deliveryBrands === "DHL,UPS" && keep.settings.deliveryBell === true);
+  const all = mergeDetectionSettings(base, { deliveryBrands: ["DHL", "UPS", "GLS", "DPD", "HERMES", "AMAZON"] });
+  assert.ok("settings" in all && all.settings.deliveryBrands === null);
+  assert.ok("error" in mergeDetectionSettings(base, { deliveryBrands: [] }));
+  assert.ok("error" in mergeDetectionSettings(base, { deliveryBrands: ["FEDEX"] }));
+  assert.ok("error" in mergeDetectionSettings(base, { deliveryBell: "ja" }));
 });
 
 test("Wächter: wie der Raum (null), nur nachts, aus; andere Werte werden abgelehnt", () => {

@@ -48,6 +48,16 @@ nicht „Tor öffnen“. Grund: Fälschungsgefahr und Subunternehmer-Transporter
 ohne Aufschrift. Vor dem Umschalten Treffer und Fehltreffer mit Aaron
 durchsehen (Hub-Log „Lieferdienst“, `VehicleSighting.deliveryBrand`).
 
+## Lieferdienste öffnen das Tor beim Klingeln (02.12.2026)
+
+Aaron will, dass DHL und Deutsche Post das Tor automatisch öffnen. Die
+Durchsicht der Treffer (09.11.–02.12.: 9 × DHL, 2 × GLS, 1 × DPD, keine
+Fehltreffer bekannt) zeigt: Die Aufschrift allein reicht oft nicht (2 von 3
+Ankünften nur auf einem Bild), der Fahrer klingelt aber immer kurz nach der
+Erkennung. Deshalb öffnet der Hub standardmäßig erst beim Klingeln und auch
+am bekannten Kennzeichen. Eingeschaltet wird je Kamera vom Betreiber
+(„Erkennen und Tor öffnen“), ab Werk bleibt es beim Melden.
+
 ## Mammotion nur über ein Zweitkonto mit Sitzungs-Cache (04.11.2026)
 
 Mammotion sperrt Konten bei wiederholten Passwort-Logins. Der Mäher-Dienst

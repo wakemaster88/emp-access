@@ -1185,6 +1185,26 @@ Transporter an der Einfahrt. Pro Kamera Modus Aus / Melden / Tor öffnen,
 Zeitfenster standardmäßig Mo–Sa 07–20 Uhr. Regelaktion „Kamera steuern“
 (Preset, Tracking, Rückkehr), Auslöser auch „Klingel (DoorBird)“.
 
+### Tor öffnen beim Klingeln (02.12.2026)
+
+Aaron: „Das DHL- und Deutsche-Post-Auto soll automatisch erkannt werden und
+das Tor aufgehen.“ Kameras › Kamera bearbeiten › Lieferdienste:
+
+- „Erkennen und Tor öffnen“ zeigt „Tor öffnen für“ (Marken als Chips; wer
+  umstellt, beginnt mit DHL / Deutsche Post) und „Erst beim Klingeln öffnen“
+  (Standard an). Andere erkannte Marken werden nur gemeldet.
+- Erkannt wird an der Aufschrift (2 Bilder) oder an Aufschrift auf 1 Bild
+  plus gemerktem Kennzeichen; das gemerkte Kennzeichen allein reicht nach 2
+  früheren Besuchen, aber nur mit Klingel.
+- Mit Klingel: Treffer wird 3 Minuten gemerkt, die Klingel an der DoorBird
+  öffnet das Tor. Ohne Klingel: sichere Aufschrift öffnet sofort.
+- Jede Öffnung: Push (ersetzt „Es hat geklingelt“), Sichtung unter
+  Fahrzeuge mit „Tor geöffnet“, Geräte-Protokoll (Quelle „lieferdienst“),
+  Telegram-Foto „Tor automatisch geöffnet“ ohne Knopf, Hub-Log.
+- Code: `hub/src/delivery.ts`, `delivery-gate-rules.ts`, `doorbell-bus.ts`,
+  `src/app/api/hub/delivery-gate`, `src/lib/delivery-gate.ts`,
+  `src/lib/delivery-brands.ts`.
+
 ## Klingel-Push (DoorBird)
 
 Klingelt jemand an einer DoorBird, geht sofort ein Web-Push an alle

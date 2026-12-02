@@ -174,6 +174,10 @@ export interface CameraConfig {
   /** Öffnungsfenster "HH:mm" (null = 07:00–20:00). */
   deliveryFrom?: string | null;
   deliveryTo?: string | null;
+  /** Marken, für die das Tor öffnet ("DHL,UPS"); null = alle. */
+  deliveryBrands?: string | null;
+  /** Erst beim Klingeln öffnen (null/fehlt = an, ältere Cloud ohne das Feld). */
+  deliveryBell?: boolean | null;
   /** DoorBird: Tor offen halten bis (ISO), null = aus – Wiederaufnahme nach Neustart. */
   doorHoldUntil?: string | null;
   /**
@@ -1949,6 +1953,7 @@ async function uploadVehicleSnapshotBody(
   if (delivery) {
     qs.set("delivery", delivery.brand);
     if (delivery.opened) qs.set("deliveryOpened", "1");
+    else if (delivery.armed) qs.set("deliveryArmed", "1");
   }
   const local = localPromise ? await localPromise : null;
   if (local?.skipCloud) {

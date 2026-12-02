@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { serializeDeliveryBrands } from "./delivery-brands";
 
 /**
  * Fahrzeug-, Halteverbot- und Waechter-Einstellungen einer Kamera pruefen.
@@ -55,6 +56,10 @@ export interface DetectionSettings {
   deliveryMode: string | null;
   deliveryFrom: string | null;
   deliveryTo: string | null;
+  /** Marken, für die das Tor öffnet ("DHL,UPS"); null = alle. */
+  deliveryBrands: string | null;
+  /** Erst beim Klingeln öffnen. */
+  deliveryBell: boolean;
   sentinelMode: string | null;
 }
 
@@ -138,6 +143,18 @@ export function mergeDetectionSettings(
   if (deliveryMode && !vehicleDetection) {
     return { error: "Lieferdienste brauchen die Fahrzeugerkennung" };
   }
+  // Tor öffnen für: Auswahl der Marken (alle = null), mindestens eine.
+  let deliveryBrands = existing.deliveryBrands;
+  if (body.deliveryBrands !== undefined) {
+    const parsed = serializeDeliveryBrands(body.deliveryBrands);
+    if (parsed === "invalid") return { error: "Lieferdienste: mindestens eine bekannte Marke zum Öffnen wählen" };
+    deliveryBrands = parsed;
+  }
+  let deliveryBell = existing.deliveryBell;
+  if (body.deliveryBell !== undefined) {
+    if (typeof body.deliveryBell !== "boolean") return { error: "Lieferdienste: „Erst beim Klingeln öffnen“ ist an oder aus" };
+    deliveryBell = body.deliveryBell;
+  }
 
   // Waechter: wie der Raum (null), nur nachts, aus.
   let sentinelMode = existing.sentinelMode;
@@ -158,6 +175,8 @@ export function mergeDetectionSettings(
       deliveryMode,
       deliveryFrom,
       deliveryTo,
+      deliveryBrands,
+      deliveryBell,
       sentinelMode,
     },
   };
@@ -175,6 +194,8 @@ export function detectionUpdateData(s: DetectionSettings) {
     deliveryMode: s.deliveryMode,
     deliveryFrom: s.deliveryFrom,
     deliveryTo: s.deliveryTo,
+    deliveryBrands: s.deliveryBrands,
+    deliveryBell: s.deliveryBell,
     sentinelMode: s.sentinelMode,
   };
 }
@@ -189,5 +210,7 @@ export const DETECTION_SELECT = {
   deliveryMode: true,
   deliveryFrom: true,
   deliveryTo: true,
+  deliveryBrands: true,
+  deliveryBell: true,
   sentinelMode: true,
 } as const;

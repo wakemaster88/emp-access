@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { ToggleChip, ToggleChipGroup } from "@/components/ui/toggle-chip";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -33,6 +34,9 @@ import { cn } from "@/lib/utils";
 import { ZoneEditor, type ZonePoint } from "@/components/cameras/zone-editor";
 import { DoorHoldBadge, DoorHoldButton, useNow } from "@/components/cameras/door-hold";
 import { LIVE_MODE_CLICK_TEXT, liveModeHint, readLiveMode } from "@/lib/camera-live-mode";
+import {
+  DELIVERY_BRANDS, DELIVERY_BRAND_LABELS, parseDeliveryBrands, type DeliveryBrand,
+} from "@/lib/delivery-brands";
 
 export interface CameraRow {
   id: number;
@@ -59,6 +63,10 @@ export interface CameraRow {
   deliveryMode: string | null;
   deliveryFrom: string | null;
   deliveryTo: string | null;
+  /** Marken, für die das Tor öffnet ("DHL,UPS"); null = alle. */
+  deliveryBrands: string | null;
+  /** Erst beim Klingeln an der DoorBird öffnen. */
+  deliveryBell: boolean;
   /** Wächter des Hubs: null = wie der Raum, "NIGHT" = nur nachts, "OFF" = aus. */
   sentinelMode: string | null;
   /** Livebild und Vorschau: null = automatisch, "CLICK" = nur auf Tippen, "OFF" = aus. */
@@ -116,6 +124,9 @@ const EMPTY = {
   deliveryMode: "",
   deliveryFrom: "",
   deliveryTo: "",
+  /** Tor öffnen für diese Marken (nur bei „Tor öffnen“); neu nur DHL / Deutsche Post. */
+  deliveryBrands: ["DHL"] as DeliveryBrand[],
+  deliveryBell: true,
   /** "" = wie der Raum, "NIGHT", "OFF". */
   sentinelMode: "",
   /** "" = automatisch, "CLICK", "OFF". */
@@ -215,6 +226,10 @@ export function CamerasView({ cameras, events, hubOnline, networkCameras }: Came
       deliveryMode: c.deliveryMode ?? "",
       deliveryFrom: c.deliveryFrom ?? "",
       deliveryTo: c.deliveryTo ?? "",
+      // Gespeichert „alle“ (null) zeigt alle; wer erst auf „Tor öffnen“ umstellt, beginnt mit DHL.
+      deliveryBrands:
+        c.deliveryMode === "OPEN" || c.deliveryBrands ? parseDeliveryBrands(c.deliveryBrands) : ["DHL"],
+      deliveryBell: c.deliveryBell !== false,
       sentinelMode: c.sentinelMode ?? "",
       // Unbekannte Werte zeigt die Auswahl wie die API sie behandelt: nur auf Tippen.
       liveMode: readLiveMode(c.liveMode) === "AUTO" ? "" : readLiveMode(c.liveMode),
@@ -254,6 +269,9 @@ export function CamerasView({ cameras, events, hubOnline, networkCameras }: Came
           deliveryMode: form.vehicleDetection && form.deliveryMode ? form.deliveryMode : null,
           deliveryFrom: form.deliveryFrom || null,
           deliveryTo: form.deliveryTo || null,
+          // Auswahl nur beim Öffnen; sonst bleibt der gespeicherte Wert.
+          ...(form.deliveryMode === "OPEN" ? { deliveryBrands: form.deliveryBrands } : {}),
+          deliveryBell: form.deliveryBell,
           sentinelMode: form.sentinelMode || null,
           liveMode: form.liveMode || null,
           notes: form.notes,
@@ -773,10 +791,53 @@ export function CamerasView({ cameras, events, hubOnline, networkCameras }: Came
                     <option value="OPEN">Erkennen und Tor öffnen</option>
                   </NativeSelect>
                   <p className="text-xs text-muted-foreground">
-                    Der Hub liest die Aufschrift am Fahrzeug. Sie muss auf zwei Bildern stehen. Jeder
-                    Treffer kommt als Push mit Foto.
+                    Der Hub liest die Aufschrift am Fahrzeug (auf zwei Bildern) oder erkennt das
+                    Kennzeichen eines Lieferwagens, der schon öfter da war. Jeder Treffer und jede
+                    Öffnung kommt als Push.
                   </p>
                 </div>
+                {form.deliveryMode === "OPEN" && (
+                  <div className="space-y-1.5">
+                    <Label id="camera-delivery-brands">Tor öffnen für</Label>
+                    <ToggleChipGroup aria-labelledby="camera-delivery-brands">
+                      {DELIVERY_BRANDS.map((b) => (
+                        <ToggleChip
+                          key={b}
+                          size="sm"
+                          pressed={form.deliveryBrands.includes(b)}
+                          onPressedChange={(on) =>
+                            set(
+                              "deliveryBrands",
+                              DELIVERY_BRANDS.filter((x) => (x === b ? on : form.deliveryBrands.includes(x)))
+                            )
+                          }
+                        >
+                          {DELIVERY_BRAND_LABELS[b]}
+                        </ToggleChip>
+                      ))}
+                    </ToggleChipGroup>
+                    <p className="text-xs text-muted-foreground">
+                      Andere erkannte Lieferdienste meldet der Hub nur.
+                    </p>
+                  </div>
+                )}
+                {form.deliveryMode === "OPEN" && (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="pr-3">
+                      <p className="text-sm font-medium">Erst beim Klingeln öffnen</p>
+                      <p className="text-xs text-muted-foreground">
+                        {form.deliveryBell
+                          ? "Das Tor öffnet, sobald an der DoorBird geklingelt wird, bis 3 Minuten nach der Erkennung."
+                          : "Das Tor öffnet sofort, wenn die Aufschrift sicher gelesen ist. Nur am Kennzeichen erkannt wartet es aufs Klingeln."}
+                      </p>
+                    </div>
+                    <Switch
+                      aria-label="Erst beim Klingeln öffnen"
+                      checked={form.deliveryBell}
+                      onCheckedChange={(v) => set("deliveryBell", v)}
+                    />
+                  </div>
+                )}
                 {form.deliveryMode === "OPEN" && (
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">

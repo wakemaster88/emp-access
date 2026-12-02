@@ -26,6 +26,7 @@ import { PERSON_SNAPSHOT, shrinkJpeg } from "./image.js";
 import { authAlertSource, authOutcome, credentialFingerprint, type LatchGate } from "./auth-latch.js";
 import { authLatches } from "./auth-latch-store.js";
 import { previewUploadAllowed, readLiveMode, type LiveMode } from "./live-mode-rules.js";
+import { deliveryOpenNear, noteDoorbell } from "./doorbell-bus.js";
 
 const RECONNECT_MIN_MS = 3_000;
 const RECONNECT_MAX_MS = 60_000;
@@ -801,9 +802,15 @@ async function maybeSendGateAlert(
   }
 
   rt.lastGateAlertAt = Date.now();
+  // Hat der Hub fürs Klingeln eines Lieferdiensts geöffnet, sagt das Foto es
+  // (und fragt nicht nach dem Öffnen); eine laufende Öffnung wird abgewartet.
+  const delivery = trigger === "DOORBELL" ? await deliveryOpenNear(rt.config.id, 60_000) : null;
+  const deliveryQs = delivery
+    ? `&delivery=${encodeURIComponent(delivery.brand)}&deliveryOpened=${delivery.ok ? 1 : 0}`
+    : "";
   try {
     const res = await api(
-      `/api/hub/doorbird-gate?cameraId=${rt.config.id}&trigger=${trigger}`,
+      `/api/hub/doorbird-gate?cameraId=${rt.config.id}&trigger=${trigger}${deliveryQs}`,
       {
         method: "POST",
         headers: { "Content-Type": "image/jpeg" },
@@ -958,6 +965,8 @@ function handleMonitorLine(rt: DoorbirdRuntime, line: string): void {
   const type = key === "doorbell" ? "DOORBELL" : "MOTION";
   log(`DoorBird ${rt.config.name}: ${type} ${active ? "aktiv" : "ende"}`);
   rt.lastEventAt = new Date().toISOString();
+  // Lieferdienst am Tor (delivery.ts): Ein wartender Treffer öffnet jetzt.
+  if (active && type === "DOORBELL") noteDoorbell(rt.config.id);
   recordHubEvent({
     kind: "doorbird",
     severity: active && type === "DOORBELL" ? "alert" : "info",

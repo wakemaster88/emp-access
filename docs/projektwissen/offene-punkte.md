@@ -5,7 +5,8 @@ Stand 8. November 2026. Erledigtes bitte streichen.
 ## Wartet auf Aarons OK oder Entscheidung
 
 - Lieferdienst-Erkennung an der Einfahrt von „Melden“ auf „Tor öffnen“
-  umstellen (nach Durchsicht der Treffer).
+  umstellen: seit 02.12.2026 gebaut (öffnet beim Klingeln, nur gewählte
+  Marken); umstellen in Kameras › Kamera Eingang.
 - NTP an den Kameras einschalten; alle Substreams von 10 auf 15 fps;
   Hauptstreams der RLC-811A von H.265 auf H.264.
 - Netzwerk-Audit vom 03.11.: SSIDs zusammenlegen (Kassensystem2, Sound).
