@@ -19,6 +19,7 @@ import {
   type StayKind,
   type StayRow,
 } from "@/lib/lodging-rules";
+import { currentSignature, signatureBadge } from "@/lib/lodging-signature";
 import { cn } from "@/lib/utils";
 import { StayDialog } from "./stay-dialog";
 
@@ -32,6 +33,19 @@ function statusBadge(stay: StayRow, today: string) {
   if (stay.kind === "SHORT" && stay.endDate === today) return <Badge variant="warning">Reist heute ab</Badge>;
   if (stay.kind === "LONG" && stay.endDate === today) return <Badge variant="warning">Endet heute</Badge>;
   return <Badge variant="success">{stay.kind === "SHORT" ? "Im Haus" : "Läuft"}</Badge>;
+}
+
+/** Status der Unterschrift per Link, nur solange er etwas sagt. */
+function signBadge(stay: StayRow) {
+  if (stay.status === "CANCELLED") return null;
+  const b = signatureBadge(stay.signatures);
+  return b ? <Badge variant={b.tone}>{b.label}</Badge> : null;
+}
+
+/** Vertrag in der Liste: der unterschriebene, sonst der Entwurf aus den aktuellen Daten. */
+function contractHref(stay: StayRow): string {
+  const sig = currentSignature(stay.signatures);
+  return sig?.state === "SIGNED" ? `/api/uebernachtung/signatures/${sig.id}/pdf` : `/api/uebernachtung/stays/${stay.id}/contract`;
 }
 
 function periodLabel(stay: StayRow): string {
@@ -180,13 +194,19 @@ export function StaysBoard({
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 sm:hidden">
                       {statusBadge(s, today)}
+                      {signBadge(s)}
                       <span className="text-xs tabular-nums text-muted-foreground">{stayAmountLabel(s)}</span>
                     </div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell text-muted-foreground">{s.roomName}</TableCell>
                   <TableCell className="hidden sm:table-cell whitespace-normal tabular-nums text-muted-foreground">{periodLabel(s)}</TableCell>
                   <TableCell className="hidden lg:table-cell text-right tabular-nums">{stayAmountLabel(s)}</TableCell>
-                  <TableCell className="hidden sm:table-cell text-right">{statusBadge(s, today)}</TableCell>
+                  <TableCell className="hidden sm:table-cell text-right">
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {signBadge(s)}
+                      {statusBadge(s, today)}
+                    </div>
+                  </TableCell>
                   <TableCell className="text-right">
                     <Button
                       asChild
@@ -195,7 +215,7 @@ export function StaysBoard({
                       className="gap-1.5 max-md:size-11"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <a href={`/api/uebernachtung/stays/${s.id}/contract`} target="_blank" rel="noopener" aria-label={`Mietvertrag ${s.contractNumber} öffnen`}>
+                      <a href={contractHref(s)} target="_blank" rel="noopener" aria-label={`Mietvertrag ${s.contractNumber} öffnen`}>
                         <FileText />
                         <span className="max-md:sr-only">Vertrag</span>
                       </a>

@@ -29,6 +29,7 @@ export const BLOB_PREFIXES = [
   "key-pdfs",
   "event-docs",
   "challenge-photos",
+  "lodging-contracts",
 ] as const;
 export type BlobPrefix = (typeof BLOB_PREFIXES)[number];
 
@@ -149,6 +150,10 @@ async function existingPaths(prefix: BlobPrefix, paths: string[]): Promise<Set<s
       const rows = await prisma.venueEventDocument.findMany({ where: { pdfBlob: where }, select: { pdfBlob: true } });
       return new Set(rows.map((r) => r.pdfBlob!));
     }
+    case "lodging-contracts": {
+      const rows = await prisma.lodgingSignature.findMany({ where: { pdfBlob: where }, select: { pdfBlob: true } });
+      return new Set(rows.map((r) => r.pdfBlob!));
+    }
     case "challenge-photos": {
       const rows = await prisma.challengeEntry.findMany({
         where: { OR: [{ imageBlob: where }, { thumbBlob: where }] },
@@ -227,5 +232,14 @@ export async function storeEventDocument(
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<{ pdf?: Uint8Array<ArrayBuffer>; pdfBlob?: string }> {
   const path = await storeBlob("event-docs", accountId, bytes, "application/pdf", "pdf");
+  return path ? { pdfBlob: path } : { pdf: bytes };
+}
+
+/** Unterschriebener Mietvertrag (Übernachtung) für LodgingSignature. */
+export async function storeLodgingContract(
+  accountId: number,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<{ pdf?: Uint8Array<ArrayBuffer>; pdfBlob?: string }> {
+  const path = await storeBlob("lodging-contracts", accountId, bytes, "application/pdf", "pdf");
   return path ? { pdfBlob: path } : { pdf: bytes };
 }

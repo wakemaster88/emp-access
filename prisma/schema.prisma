@@ -299,6 +299,7 @@ model Account {
   lodgingRooms           LodgingRoom[]
   lodgingStays           LodgingStay[]
   lodgingSettings        LodgingSettings?
+  lodgingSignatures      LodgingSignature[]
 }
 
 model Admin {
@@ -5347,11 +5348,50 @@ model LodgingStay {
   /// Interne Notiz, steht nicht im Vertrag.
   notes             String?
   createdBy         String?
+  signatures        LodgingSignature[]
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
   @@index([accountId, startDate])
   @@index([roomId, startDate])
+}
+
+/// Mietvertrag zum Unterschreiben per Link. Der Vertragsinhalt wird beim
+/// Erzeugen des Links eingefroren (`snapshot`), damit spätere Änderungen an
+/// Übernachtung, Zimmer oder Texten einen unterschriebenen Vertrag nicht
+/// verändern. Unterschriebene Verträge halten die Übernachtung fest
+/// (onDelete Restrict): löschen geht dann nicht mehr, nur stornieren.
+model LodgingSignature {
+  id              Int         @id @default(autoincrement())
+  accountId       Int
+  account         Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  stayId          Int
+  stay            LodgingStay @relation(fields: [stayId], references: [id], onDelete: Restrict)
+  token           String      @unique
+  expiresAt       DateTime
+  /// Gast, Zimmer, Vermieter, Vertragstext und Hausordnung als JSON.
+  snapshot        Json
+  /// SHA-256 des Snapshots (hex), steht im Unterschriftsprotokoll.
+  contentHash     String
+  createdBy       String?
+  /// Gesetzt, wenn ein neuer Link den alten ersetzt hat.
+  revokedAt       DateTime?
+  /// Erstes Öffnen der Seite durch den Gast (nicht durch Link-Vorschauen).
+  viewedAt        DateTime?
+  signedAt        DateTime?
+  signedName      String?
+  /// Unterschrift als PNG-Data-URL.
+  signatureImage  String?     @db.Text
+  signerIp        String?
+  signerUserAgent String?
+  /// Unterschriebenes PDF: Pfad im privaten Blob-Speicher, sonst Bytes.
+  pdf             Bytes?
+  pdfBlob         String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([accountId])
+  @@index([stayId])
 }
 
 /// Vermieterangaben und Vertragstexte für Übernachtungen, höchstens eine je
@@ -5372,6 +5412,9 @@ model LodgingSettings {
   longContractText       String?
   /// Hausordnung als Anlage zu beiden Verträgen. Leer: keine Anlage.
   houseRules             String?
+  /// Unterschrift des Vermieters als PNG-Data-URL, erscheint in Verträgen,
+  /// die per Link unterschrieben werden.
+  landlordSignature      String?  @db.Text
   updatedBy              String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt

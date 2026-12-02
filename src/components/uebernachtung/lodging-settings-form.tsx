@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Loader2, RotateCcw, Save } from "lucide-react";
+import { ExternalLink, Loader2, PenLine, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Segmented } from "@/components/ui/segmented";
+import { SignaturePad, type SignaturePadHandle } from "@/components/ui/signature-pad";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CONTRACT_PLACEHOLDERS,
@@ -31,6 +32,7 @@ export interface LodgingSettingsData {
   shortContractText: string | null;
   longContractText: string | null;
   houseRules: string | null;
+  landlordSignature: string | null;
 }
 
 const norm = (v: string) => v.replace(/\r\n/g, "\n").trim();
@@ -60,6 +62,12 @@ export function LodgingSettingsForm({ initial, accountName }: { initial: Lodging
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  // Unterschrift des Vermieters: gespeichertes Bild zeigen oder neu zeichnen.
+  const padRef = useRef<SignaturePadHandle>(null);
+  const [signature, setSignature] = useState<string | null>(initial.landlordSignature);
+  const [drawing, setDrawing] = useState(!initial.landlordSignature);
+  const [padEmpty, setPadEmpty] = useState(true);
+  const [signatureRemoved, setSignatureRemoved] = useState(false);
 
   type Key = keyof typeof form;
   const set = (key: Key, value: string) => {
@@ -90,17 +98,26 @@ export function LodgingSettingsForm({ initial, accountName }: { initial: Lodging
     setSaving(true);
     setError(null);
     setSaved(false);
+    // Nur mitschicken, was sich an der Unterschrift geändert hat.
+    const drawn = drawing && !padEmpty ? padRef.current?.toDataUrl({ trim: true }) ?? null : null;
+    const signatureChange = drawn ? { landlordSignature: drawn } : signatureRemoved ? { landlordSignature: null } : {};
     try {
       const res = await fetch("/api/uebernachtung/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, ...signatureChange }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setError(data.error ?? `Speichern hat nicht geklappt (${res.status}).`);
         return;
       }
+      if (drawn) {
+        setSignature(drawn);
+        setDrawing(false);
+        setPadEmpty(true);
+      }
+      setSignatureRemoved(false);
       setSaved(true);
       setDirty(false);
       router.refresh();
@@ -143,6 +160,72 @@ export function LodgingSettingsForm({ initial, accountName }: { initial: Lodging
               <p className="text-xs text-muted-foreground">Leer: „Bankverbindung laut Rechnung“.</p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Unterschrift des Vermieters</CardTitle>
+          <CardDescription>
+            Steht in Verträgen, die Gäste per Link unterschreiben. Einmal hier unterschreiben reicht. Ohne Unterschrift steht dort nur, wer den Vertrag bereitgestellt hat.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {!drawing && signature ? (
+            <div className="glass-tile flex flex-wrap items-center gap-3 p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- Data-URL aus der Datenbank */}
+              <img src={signature} alt="Gespeicherte Unterschrift" className="h-16 w-auto max-w-full rounded bg-white object-contain p-1" />
+              <div className="flex gap-2 max-sm:w-full sm:ml-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="max-sm:h-11 max-sm:flex-1"
+                  onClick={() => {
+                    setDrawing(true);
+                    setSaved(false);
+                  }}
+                >
+                  <PenLine /> Neu unterschreiben
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="max-sm:h-11 max-sm:flex-1"
+                  onClick={() => {
+                    setSignature(null);
+                    setSignatureRemoved(true);
+                    setDrawing(true);
+                    setSaved(false);
+                    setDirty(true);
+                  }}
+                >
+                  <Trash2 /> Entfernen
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5 sm:max-w-md">
+              <SignaturePad
+                ref={padRef}
+                height={150}
+                onChangeEmpty={(empty) => {
+                  setPadEmpty(empty);
+                  if (!empty) {
+                    setSaved(false);
+                    setDirty(true);
+                  }
+                }}
+              />
+              {signature && (
+                <Button type="button" variant="ghost" size="sm" className="max-sm:h-11" onClick={() => setDrawing(false)}>
+                  Gespeicherte Unterschrift behalten
+                </Button>
+              )}
+              {signatureRemoved && <p className="text-xs text-muted-foreground">Wird beim Speichern entfernt.</p>}
+            </div>
+          )}
         </CardContent>
       </Card>
 

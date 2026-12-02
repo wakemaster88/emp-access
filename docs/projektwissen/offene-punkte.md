@@ -23,7 +23,11 @@ Stand 8. November 2026. Erledigtes bitte streichen.
   (Einzel- und Dauerübernachtung, `src/lib/lodging-contract-text.ts`) rechtlich
   prüfen lassen, vor allem Befristung, Kündigung, Nebenkostenpauschale und
   Meldeschein. Anpassen geht ohne Code unter *Übernachtung › Einstellungen*.
-  Dort auch Vermieter und Bankverbindung eintragen.
+  Dort auch Vermieter und Bankverbindung eintragen. Mit prüfen lassen: Reicht
+  die Unterschrift per Link (einfache elektronische Signatur) für beide
+  Vertragsarten? Ein befristeter Dauervertrag über mehr als ein Jahr gilt ohne
+  Schriftform als unbefristet (§ 550 BGB); solche Verträge besser auf Papier
+  unterschreiben.
 - Betriebszeiten-Automationen (22.11.2026): Sollen Display Shop, Musikanlage,
   Movingheads und Effektlicht im Insel-Technikraum, Licht in den Umkleiden und
   Tischlampen Gastro eigene Regeln zur Betriebszeit bekommen? Heute meldet nur

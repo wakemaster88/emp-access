@@ -288,3 +288,13 @@ export function landlordLines(landlord: ContractLandlord): string[] {
 export function partyLabel(kind: StayKind): string {
   return STAY_PARTY_LABEL[kind];
 }
+
+/** Vertragstext mit ausgefüllten Platzhaltern, wie er im PDF und auf der Unterschriftsseite steht. */
+export function filledContractText(
+  stay: ContractStay,
+  room: ContractRoom,
+  landlord: ContractLandlord,
+  meta: { number: string; printedOn: string },
+): string {
+  return fillPlaceholders(landlord.contractText?.trim() || defaultContractText(stay.kind), contractValues(stay, room, landlord, meta));
+}
