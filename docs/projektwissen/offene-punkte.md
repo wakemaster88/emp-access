@@ -17,6 +17,12 @@ Stand 8. November 2026. Erledigtes bitte streichen.
   ohne Dialog-Semantik, `/m`-Fehlertext nie sichtbar, Fehler-Scans fehlen in
   „Letzte Scans“, „13.63 m³“ mit Punkt, Ventile offline mit aktiver Taste,
   `flash()` blendet Fehler nach 4 s aus.
+- Newsletter (02.12.2026): Die Datenschutzerklärung der Website
+  (tuttenbrocksee.com/datenschutz) hat keinen Abschnitt zum Newsletter.
+  Entwurf mit Versand über Amazon SES (Stockholm), anonymer Zählung von
+  Öffnungen und Klicks, Bestandskunden-Werbung und Abmeldung liegt im
+  Projektordner `newsletter-statistik/datenschutz-abschnitt-newsletter.html`;
+  rechtlich prüfen lassen und auf der Website einfügen.
 - MCP-Schnittstelle: Dürfen Türen und Tore über MCP geschaltet werden
   (Stufe `access`, `MCP_OFFERED_LEVELS`)?
 - Vereinsportal: Soll der Zugang nur außerhalb der Betriebszeit gelten?

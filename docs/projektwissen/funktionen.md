@@ -403,7 +403,7 @@ IAM liegen in `eu-north-1`, Vercel hat `SES_REGION=eu-north-1`. Frankfurt
   Adressen ab Eintrag); Gruppen mit Anteil; letzte 8 Aussendungen mit
   Empfängern, Zugestellt, Unzustellbar, Abgemeldet. Daten aus
   `loadNewsletterOverview` (`src/lib/newsletter/overview.ts`). Öffnungen und
-  Klicks zählt emp-access nicht (bräuchte Tracking-Pixel und Einwilligung).
+  Klicks seit Teil 6 (anonym).
 - **Abmelden ohne Link**: `/nl/abmelden` ohne Token (oder mit ungültigem)
   zeigt ein Feld für die Adresse. Ist sie angemeldet oder offen, kommt eine
   Mail mit dem Abmeldelink (`sendUnsubscribeLink`, auch bei ausgeschaltetem
@@ -451,6 +451,52 @@ IAM liegen in `eu-north-1`, Vercel hat `SES_REGION=eu-north-1`. Frankfurt
   öffentlichen Blob-Speicher (`BLOB_READ_WRITE_TOKEN`) unter
   `newsletter/<accountId>/…`, weil Mailprogramme Bilder ohne Anmeldung laden.
   Größere Dateien oder HEIC verkleinert der Browser vorher auf 2400 px.
+
+## Newsletter, Teil 6: Öffnungen und Klicks, anonym (02.12.2026)
+
+Aaron wollte eine Öffnungsstatistik. Gezählt wird in emp-access selbst, ohne
+Änderung bei AWS (kein Open/Click-Tracking von SES, keine Links über
+awstrack.me).
+
+- **Anonym**: Jede Mail einer Aussendung bekommt beim Versand ein zufälliges
+  Kürzel (`mailKey`, 72 Bit), das nur in der Mail steht, nie beim Empfänger
+  oder in `NewsletterSend`. emp-access weiß, wie viele Mails geöffnet wurden
+  und welche Links ankamen, nicht wer. Keine IP, kein Browser gespeichert.
+  Deshalb keine Liste „wer hat geöffnet“ und kein „an Nicht-Öffner nochmal“;
+  das bräuchte eine Einwilligung ins Tracking je Person.
+- **Zählbild**: `GET /nl/o/<Token>` liefert ein 1×1-GIF (immer, auch bei
+  falschem Token), gezählt wird danach (`after`). **Klicks**: jeder
+  https-Link der Mail läuft über `/nl/k/<Token>?u=<Ziel>` und wird mit 302
+  weitergeleitet (das Ziel sieht laut Referrer-Policy höchstens den Rechner,
+  nie das Token). Die Signatur (HMAC mit
+  `NewsletterConfig.tokenSecret`) deckt beim Klick das Ziel ab, sonst wäre es
+  eine offene Weiterleitung; falsches Ziel zeigt „Link ungültig“. Abmeldelink,
+  mailto/tel und die eigenen Seiten unter `/nl` bleiben direkt. Testmails und
+  Bestätigungsmails zählen nie. Code: `src/lib/newsletter/tracking.ts`
+  (ohne DB, `applyTracking` baut beides in das fertige HTML) und
+  `tracking-store.ts` (Speichern per `INSERT … ON CONFLICT`, Lesen).
+- **Daten**: `NewsletterOpen` (je Aussendung und Kürzel: erstes Öffnen,
+  erstes Laden durch Apple Mail, erster Klick, Zähler) und `NewsletterClick`
+  (je Kürzel und Ziel). `NewsletterCampaign.tracked` merkt sich beim Start,
+  ob gezählt wird; Schalter `NewsletterConfig.trackEngagement` (ab Werk an)
+  unter Einstellungen „Öffnungen und Klicks zählen“.
+- **Richtwert**: Apple Mail (Datenschutz-Funktion) lädt Bilder beim
+  Zustellen über eigene Server mit der Kennung genau „Mozilla/5.0“; solche
+  Mails stehen getrennt als „Nur Apple Mail“ und zählen nicht als geöffnet.
+  Ein Klick zählt immer als geöffnet (Outlook zeigt Bilder oft erst nach
+  Erlaubnis). Scanner, Link-Vorschauen und Skripte (Kennung, `HEAD`) zählen
+  nicht (`classifyLoader`). Bezug der Raten: zugestellte Mails.
+- **Anzeige**: Übersicht mit Kacheln Geöffnet und Geklickt (über alle
+  gezählten Aussendungen) und Spalten in „Letzte Aussendungen“; Liste der
+  Aussendungen mit Geöffnet/Geklickt; Detailseite mit Karte „Öffnungen und
+  Klicks“: Geöffnet, Nur Apple Mail, Geklickt, Klicks der Öffner, erste
+  Öffnungen je Stunde (48 h) und Klicks je Link (Beschriftung aus den
+  Bausteinen, `linkLabels`). Aussendungen von vor dem 02.12.2026 (Nikolaus)
+  haben keine Zahlen und stehen als „ohne Öffnungszahlen“.
+- **Datenschutzerklärung**: Sie sollte sagen, dass der Newsletter über
+  Amazon SES (Region Stockholm) geht und Öffnungen und Klicks anonym gezählt
+  werden. Sie hat bisher gar keinen Newsletter-Abschnitt; offen in
+  `offene-punkte.md`.
 
 ## Newsletter › Social Media: Kampagnen (27.11.2026)
 

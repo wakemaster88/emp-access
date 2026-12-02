@@ -15,6 +15,7 @@ import { SesError, sesEnv, sesErrorText, sesGetAccount, sesSendRaw, type SesEnv,
 import type { SesEvent } from "./sns";
 import { createLinkToken, newTokenSecret, verifyLinkToken } from "./tokens";
 import { hostKey, tagNewsletterBlocks } from "@/lib/social/utm";
+import { applyTracking } from "./tracking";
 
 /**
  * Newsletter mit Datenbank: Einstellungen, Anmelden (Double-Opt-in),
@@ -42,6 +43,8 @@ export interface SendContext {
   config: ConfigRow;
   brand: NewsletterBrand;
   base: string;
+  /** Adresse dieser App (Zählbild und Weiterleitung der Klicks). */
+  origin: string;
   env: SesEnv | null;
   gaps: string[];
 }
@@ -57,6 +60,7 @@ export async function loadSendContext(accountId: number): Promise<SendContext> {
   ]);
   const accountName = account?.name ?? "Newsletter";
   const env = sesEnv();
+  const origin = appOrigin() ?? "https://www.emp-access.de";
   return {
     accountId,
     accountName,
@@ -71,7 +75,8 @@ export async function loadSendContext(accountId: number): Promise<SendContext> {
       websiteUrl: mail?.websiteUrl ?? null,
       legalFooter: mail?.legalFooter ?? null,
     },
-    base: linkBase(config.linkBaseUrl, appOrigin() ?? "https://www.emp-access.de"),
+    base: linkBase(config.linkBaseUrl, origin),
+    origin,
     env,
     gaps: readinessGaps({ enabled: config.enabled, fromEmail: config.fromEmail, hasSesCredentials: !!env }),
   };
@@ -330,9 +335,29 @@ export function campaignBlocks(raw: unknown): NewsletterBlock[] {
 /** Kampagne aus Newsletter › Social Media, zu der eine Aussendung gehört. */
 type LinkedSocialCampaign = { slug: string; landingUrl: string | null } | null;
 
+/**
+ * Bausteine so, wie sie verschickt werden: Gehört die Aussendung zu einer
+ * Kampagne, bekommen Links zur eigenen Website den Kampagnen-Zusatz (utm_…)
+ * für die Statistik der Website.
+ */
+export function sendBlocks(
+  ctx: Pick<SendContext, "brand">,
+  campaign: { blocks: unknown; socialCampaign?: LinkedSocialCampaign },
+): NewsletterBlock[] {
+  const social = campaign.socialCampaign;
+  return social
+    ? tagNewsletterBlocks(campaignBlocks(campaign.blocks), social.slug, [hostKey(ctx.brand.websiteUrl), hostKey(social.landingUrl)])
+    : campaignBlocks(campaign.blocks);
+}
+
+/**
+ * Mail für einen Empfänger. Mit `tracked` (Zählen beim Start an) und einem
+ * echten Abonnenten bekommt das HTML Zählbild und Weiterleitungen mit einem
+ * zufälligen Kürzel je Mail (anonym, siehe tracking.ts); Testmails nie.
+ */
 function renderFor(
   ctx: SendContext,
-  campaign: { id: number; preheader: string | null; blocks: unknown; socialCampaign?: LinkedSocialCampaign },
+  campaign: { id: number; preheader: string | null; blocks: unknown; socialCampaign?: LinkedSocialCampaign; tracked?: boolean },
   subscriberId: number,
   source: string | null = null,
 ): { html: string; text: string; unsubscribeUrl: string } {
@@ -349,13 +374,19 @@ function renderFor(
     unsubscribeUrl,
     reason: reasonLine(ctx.accountName, source),
   };
-  // Gehört die Aussendung zu einer Kampagne, bekommen Links zur eigenen
-  // Website den Kampagnen-Zusatz (utm_…) für die Statistik der Website.
-  const social = campaign.socialCampaign;
-  const blocks = social
-    ? tagNewsletterBlocks(campaignBlocks(campaign.blocks), social.slug, [hostKey(ctx.brand.websiteUrl), hostKey(social.landingUrl)])
-    : campaignBlocks(campaign.blocks);
-  return { html: renderNewsletterHtml(blocks, render), text: renderNewsletterText(blocks, render), unsubscribeUrl };
+  const blocks = sendBlocks(ctx, campaign);
+  const html = renderNewsletterHtml(blocks, render);
+  const tracked =
+    campaign.tracked && subscriberId > 0
+      ? applyTracking(html, {
+          secret: ctx.config.tokenSecret,
+          origin: ctx.origin,
+          accountId: ctx.accountId,
+          campaignId: campaign.id,
+          keep: [unsubscribeUrl],
+        }).html
+      : html;
+  return { html: tracked, text: renderNewsletterText(blocks, render), unsubscribeUrl };
 }
 
 /**
@@ -425,7 +456,8 @@ export async function queueCampaign(
   // Erst den Status setzen (nur einmal möglich), dann die Empfänger anlegen.
   const claimed = await prisma.newsletterCampaign.updateMany({
     where: { id: campaignId, accountId, status: "DRAFT" },
-    data: { status: "QUEUED", queuedAt: now, lastError: null, lastErrorAt: null },
+    // Ob gezählt wird, gilt ab hier für die ganze Aussendung.
+    data: { status: "QUEUED", queuedAt: now, lastError: null, lastErrorAt: null, tracked: ctx.config.trackEngagement },
   });
   if (claimed.count === 0) return { error: "Diese Aussendung wurde schon gestartet", status: 409 };
 
@@ -529,7 +561,7 @@ export async function runNewsletterTick(budgetMs = 45_000, now: Date = new Date(
   const campaigns = await prisma.newsletterCampaign.findMany({
     where: { status: { in: ["QUEUED", "SENDING"] } },
     select: {
-      id: true, accountId: true, status: true, subject: true, preheader: true, blocks: true, lastErrorAt: true,
+      id: true, accountId: true, status: true, subject: true, preheader: true, blocks: true, lastErrorAt: true, tracked: true,
       socialCampaign: { select: { slug: true, landingUrl: true } },
     },
     orderBy: { queuedAt: "asc" },

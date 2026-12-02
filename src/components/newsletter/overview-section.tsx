@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChartLine, Mail, MailCheck, Send, Tag, UserCheck, UserMinus } from "lucide-react";
+import { ChartLine, Mail, MailCheck, MailOpen, MousePointerClick, Send, Tag, UserCheck, UserMinus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import {
   Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import type { NewsletterOverview } from "@/lib/newsletter/overview";
-import { percent } from "@/lib/newsletter/stats";
+import { percent, type EngagementSummary } from "@/lib/newsletter/stats";
 import { campaignBadge } from "./campaign-ui";
 import { GrowthChart } from "./growth-chart";
 
@@ -18,6 +18,17 @@ const nf = new Intl.NumberFormat("de-DE");
 function shortDate(d: Date): string {
   return d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit" });
 }
+
+/** Geöffnet in Prozent der zugestellten Mails; nicht gezählt: Strich. */
+function openedLabel(e: EngagementSummary): string {
+  return e.tracked ? percent(e.opened, e.base) : "–";
+}
+
+function clickedLabel(e: EngagementSummary): string {
+  return e.tracked ? percent(e.clicked, e.base) : "–";
+}
+
+const NOT_TRACKED = "Vor dem Zählen verschickt oder Zählen war aus";
 
 /** Reiter „Übersicht“: Kennzahlen, Entwicklung, Gruppen, letzte Aussendungen. */
 export function OverviewSection({
@@ -33,14 +44,14 @@ export function OverviewSection({
   unsubscribedCount: number;
   problemCount: number;
 }) {
-  const { totals, change30, timeline, groups, recent } = overview;
+  const { totals, change30, timeline, groups, recent, engagement } = overview;
   const growth = timeline.map((p) => ({ label: shortDate(p.end), active: p.active, joined: p.joined, left: p.left }));
   const failed = totals.bounced + totals.failed;
   const groupRows = [...groups].sort((a, b) => b.active - a.active);
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           label="Angemeldet"
           value={nf.format(activeCount)}
@@ -70,6 +81,32 @@ export function OverviewSection({
           tone="info"
           progress={totals.sent ? totals.delivered / totals.sent : undefined}
           hint={totals.sent ? `${nf.format(totals.delivered)} von ${nf.format(totals.sent)} Mails` : "noch keine Mails"}
+        />
+        <StatCard
+          label="Geöffnet"
+          value={openedLabel(engagement)}
+          icon={MailOpen}
+          tone="success"
+          progress={engagement.tracked && engagement.base ? engagement.opened / engagement.base : undefined}
+          hint={
+            !engagement.tracked
+              ? "zählt ab der nächsten Aussendung"
+              : engagement.appleOnly
+                ? `mit Apple Mail bis ${percent(engagement.opened + engagement.appleOnly, engagement.base)}`
+                : `${nf.format(engagement.opened)} von ${nf.format(engagement.base)} Mails`
+          }
+        />
+        <StatCard
+          label="Geklickt"
+          value={clickedLabel(engagement)}
+          icon={MousePointerClick}
+          tone="primary"
+          progress={engagement.tracked && engagement.base ? engagement.clicked / engagement.base : undefined}
+          hint={
+            !engagement.tracked
+              ? "zählt ab der nächsten Aussendung"
+              : `${nf.format(engagement.clicked)} Mails${engagement.opened ? ` · ${percent(engagement.clicked, engagement.opened)} der Öffner` : ""}`
+          }
         />
         <StatCard
           label="Abgemeldet über Mails"
@@ -143,7 +180,10 @@ export function OverviewSection({
             <Mail className="h-4 w-4 shrink-0 text-primary" />
             Letzte Aussendungen
           </CardTitle>
-          <CardDescription>Zugestellt laut Amazon SES. Öffnungen und Klicks zählt emp-access nicht.</CardDescription>
+          <CardDescription>
+            Zugestellt laut Amazon SES. Geöffnet und geklickt zählt emp-access anonym. Öffnungen sind ein Richtwert,
+            weil Apple Mail Bilder auch ungeöffnet lädt und andere Programme sie erst nach Erlaubnis zeigen.
+          </CardDescription>
           <CardAction>
             <Button asChild variant="outline" className="max-sm:h-11">
               <Link href="/newsletter?tab=aussendungen">Alle</Link>
@@ -154,17 +194,19 @@ export function OverviewSection({
           <TableHeader>
             <TableRow>
               <TableHead>Aussendung</TableHead>
-              <TableHead className="text-right">Empfänger</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Empfänger</TableHead>
               <TableHead className="text-right">Zugestellt</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">Unzustellbar</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">Abgemeldet</TableHead>
+              <TableHead className="text-right max-sm:pr-4">Geöffnet</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Geklickt</TableHead>
+              <TableHead className="hidden text-right lg:table-cell">Unzustellbar</TableHead>
+              <TableHead className="hidden text-right lg:table-cell">Abgemeldet</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {recent.length === 0 && (
               // Symbol nicht an TableEmpty geben: table.tsx ist eine Client-Komponente,
               // Funktionen (Lucide-Icons) dürfen von hier aus nicht hinüber.
-              <TableEmpty colSpan={5}>
+              <TableEmpty colSpan={7}>
                 <EmptyState icon={Send} title="Noch nichts versendet." description="Gestartete Aussendungen erscheinen hier mit ihren Zahlen." compact />
               </TableEmpty>
             )}
@@ -183,17 +225,31 @@ export function OverviewSection({
                     <span>
                       {c.dateLabel ?? ""} · an {c.groupNames.length ? c.groupNames.join(", ") : "alle"}
                     </span>
-                    <span className="sm:hidden">
+                    {!c.engagement.tracked && <span>· ohne Öffnungszahlen</span>}
+                    {c.engagement.tracked && <span className="sm:hidden">· {clickedLabel(c.engagement)} geklickt</span>}
+                    <span className="lg:hidden">
                       · {nf.format(c.stats.bounced + c.stats.failed)} unzustellbar · {nf.format(c.stats.unsubscribed)} abgemeldet
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{nf.format(c.stats.total)}</TableCell>
+                <TableCell className="hidden text-right tabular-nums sm:table-cell">{nf.format(c.stats.total)}</TableCell>
                 <TableCell className="text-right tabular-nums">{percent(c.stats.delivered, c.stats.sent)}</TableCell>
-                <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                <TableCell
+                  className="text-right tabular-nums max-sm:pr-4"
+                  title={c.engagement.tracked ? undefined : NOT_TRACKED}
+                >
+                  {openedLabel(c.engagement)}
+                </TableCell>
+                <TableCell
+                  className="hidden text-right tabular-nums sm:table-cell"
+                  title={c.engagement.tracked ? undefined : NOT_TRACKED}
+                >
+                  {clickedLabel(c.engagement)}
+                </TableCell>
+                <TableCell className="hidden text-right tabular-nums lg:table-cell">
                   {percent(c.stats.bounced + c.stats.failed, c.stats.sent + c.stats.failed)}
                 </TableCell>
-                <TableCell className="hidden text-right tabular-nums sm:table-cell">{percent(c.stats.unsubscribed, c.stats.sent)}</TableCell>
+                <TableCell className="hidden text-right tabular-nums lg:table-cell">{percent(c.stats.unsubscribed, c.stats.sent)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

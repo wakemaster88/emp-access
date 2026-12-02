@@ -11,18 +11,48 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Notice } from "@/components/ui/notice";
 import { StatCard } from "@/components/ui/stat-card";
 import { AutoRefresh } from "@/components/rider/auto-refresh";
-import { renderNewsletterHtml } from "@/lib/newsletter/blocks";
-import { campaignBlocks, loadSendContext } from "@/lib/newsletter/service";
+import { linkLabels, renderNewsletterHtml } from "@/lib/newsletter/blocks";
+import { campaignBlocks, loadSendContext, sendBlocks } from "@/lib/newsletter/service";
 import { loadGroupRows, recipientsWhere } from "@/lib/newsletter/groups";
-import { campaignStats, percent } from "@/lib/newsletter/stats";
+import { campaignStats, chartHours, engagementSummary, opensByHour, percent } from "@/lib/newsletter/stats";
+import { loadEngagement, loadFirstOpens, loadLinkClicks } from "@/lib/newsletter/tracking-store";
 import { berlinDateTime } from "@/lib/newsletter/format";
 import { CAMPAIGN_STATUS_LABEL, reasonLine, type CampaignStatus } from "@/lib/newsletter/rules";
 import { CampaignEditor, CopyCampaignButton, PreviewCard } from "@/components/newsletter/campaign-editor";
 import { CampaignActions } from "@/components/newsletter/campaign-actions";
 import { ReadinessNotice } from "@/components/newsletter/readiness-notice";
 import { campaignBadge } from "@/components/newsletter/campaign-ui";
+import { EngagementCard, type LinkRow } from "@/components/newsletter/engagement-card";
+import type { OpensPoint } from "@/components/newsletter/opens-chart";
 
 export const dynamic = "force-dynamic";
+
+/** Erste Öffnungen höchstens so viele Stunden nach dem Start im Diagramm. */
+const CHART_HOURS = 48;
+
+const dayFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit" });
+const hourParts = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", hour: "numeric", hourCycle: "h23" });
+
+/** Wochentag („Mi“) und Stunde (16) in Berlin. */
+function berlinHour(d: Date): { weekday: string; hour: number } {
+  const parts = hourParts.formatToParts(d);
+  return {
+    weekday: (parts.find((p) => p.type === "weekday")?.value ?? "").replace(/\.$/, ""),
+    hour: Number(parts.find((p) => p.type === "hour")?.value ?? 0),
+  };
+}
+
+/** Rechner und Pfad eines Links, ohne „www.“ und ohne Zusätze. */
+function shortUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = u.pathname === "/" ? "" : u.pathname;
+    const s = `${u.hostname.replace(/^www\./, "")}${path}`;
+    return s.length > 70 ? `${s.slice(0, 69)}…` : s;
+  } catch {
+    return url;
+  }
+}
 
 export default async function NewsletterCampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await safeAuth();
@@ -35,7 +65,7 @@ export default async function NewsletterCampaignPage({ params }: { params: Promi
   const db = tenantClient(accountId);
   const campaign = await db.newsletterCampaign.findFirst({
     where: { id, accountId },
-    include: { socialCampaign: { select: { id: true, name: true } } },
+    include: { socialCampaign: { select: { id: true, name: true, slug: true, landingUrl: true } } },
   });
   if (!campaign) notFound();
 
@@ -93,11 +123,29 @@ export default async function NewsletterCampaignPage({ params }: { params: Promi
     );
   }
 
-  const [groups, unsubscribed] = await Promise.all([
+  const [groups, unsubscribed, engagementRows, linkClicks, firstOpens] = await Promise.all([
     db.newsletterSend.groupBy({ by: ["status"], where: { accountId, campaignId: id }, _count: { _all: true } }),
     db.newsletterSend.count({ where: { accountId, campaignId: id, unsubscribedAt: { not: null } } }),
+    campaign.tracked ? loadEngagement(db, accountId, [id]) : null,
+    campaign.tracked ? loadLinkClicks(db, accountId, id) : [],
+    campaign.tracked ? loadFirstOpens(db, accountId, id) : [],
   ]);
   const stats = campaignStats(groups.map((g) => ({ status: g.status, count: g._count._all })), unsubscribed);
+  const engagement = engagementSummary(stats, engagementRows?.get(id), campaign.tracked);
+
+  // Beschriftung der Links wie verschickt (mit Kampagnen-Zusatz), Website im Fuß extra.
+  const labels = linkLabels(sendBlocks(ctx, campaign));
+  const links: LinkRow[] = linkClicks.map((l) => ({
+    ...l,
+    label: labels.get(l.url) ?? (l.url === ctx.brand.websiteUrl ? "Website im Fuß der Mail" : shortUrl(l.url)),
+    short: shortUrl(l.url),
+  }));
+  const chartStart = campaign.startedAt ?? campaign.queuedAt ?? campaign.createdAt;
+  const { buckets, later } = opensByHour(firstOpens, chartStart, chartHours(chartStart, CHART_HOURS));
+  const chart: OpensPoint[] = buckets.map((b) => {
+    const { weekday, hour } = berlinHour(b.start);
+    return { label: `${weekday} ${hour}`, title: `${dayFmt.format(b.start)}, ${hour}–${(hour + 1) % 24} Uhr`, count: b.count };
+  });
   const running = status === "QUEUED" || status === "SENDING";
   const html = renderNewsletterHtml(blocks, { brand: ctx.brand, preheader: campaign.preheader, unsubscribeUrl: "#", reason });
   const when =
@@ -170,6 +218,9 @@ export default async function NewsletterCampaignPage({ params }: { params: Promi
             </div>
           </CardContent>
         </Card>
+        {status !== "CANCELLED" || engagement.tracked ? (
+          <EngagementCard engagement={engagement} links={links} chart={chart} later={later} />
+        ) : null}
         <PreviewCard html={html} subject={campaign.subject} preheader={campaign.preheader ?? ""} />
       </div>
     </>

@@ -30,6 +30,12 @@ export interface CampaignRow {
   sent: number;
   delivered: number;
   progress: number;
+  /** Öffnungen und Klicks gezählt (anonym)? */
+  tracked: boolean;
+  opened: number;
+  clicked: number;
+  /** Bezug der Raten: zugestellt, sonst verschickt. */
+  engagementBase: number;
   hasError: boolean;
 }
 
@@ -103,13 +109,15 @@ export function CampaignsCard({
               <TableHead>Betreff</TableHead>
               <TableHead className="hidden text-right sm:table-cell">Empfänger</TableHead>
               <TableHead className="hidden text-right sm:table-cell">Zugestellt</TableHead>
+              <TableHead className="hidden text-right md:table-cell">Geöffnet</TableHead>
+              <TableHead className="hidden text-right md:table-cell">Geklickt</TableHead>
               <TableHead className="text-right">Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {campaigns.length === 0 && (
               <TableEmpty
-                colSpan={4}
+                colSpan={6}
                 icon={Mail}
                 title="Noch keine Aussendung"
                 description="Leg die erste an und schick sie dir als Testmail."
@@ -132,6 +140,11 @@ export function CampaignsCard({
                       {c.recipients} Empfänger · {c.delivered} zugestellt
                     </div>
                   )}
+                  {c.status !== "DRAFT" && c.tracked && (
+                    <div className="text-xs text-muted-foreground tabular-nums md:hidden">
+                      {percent(c.opened, c.engagementBase)} geöffnet · {percent(c.clicked, c.engagementBase)} geklickt
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="hidden text-right tabular-nums sm:table-cell">
                   {c.status === "DRAFT" ? "–" : c.recipients}
@@ -143,6 +156,12 @@ export function CampaignsCard({
                       <span className="ml-1 text-xs text-muted-foreground">{percent(c.delivered, c.sent)}</span>
                     </>
                   )}
+                </TableCell>
+                <TableCell className="hidden text-right tabular-nums md:table-cell">
+                  {c.status === "DRAFT" || !c.tracked ? "–" : percent(c.opened, c.engagementBase)}
+                </TableCell>
+                <TableCell className="hidden text-right tabular-nums md:table-cell">
+                  {c.status === "DRAFT" || !c.tracked ? "–" : percent(c.clicked, c.engagementBase)}
                 </TableCell>
                 <TableCell className="text-right">
                   <span className="inline-flex items-center gap-1.5">

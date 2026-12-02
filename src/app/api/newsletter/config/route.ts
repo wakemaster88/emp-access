@@ -30,6 +30,10 @@ export async function PUT(request: NextRequest) {
       if (typeof body.enabled !== "boolean") throw new Error("enabled ist ungültig");
       data.enabled = body.enabled;
     }
+    if ("trackEngagement" in body) {
+      if (typeof body.trackEngagement !== "boolean") throw new Error("trackEngagement ist ungültig");
+      data.trackEngagement = body.trackEngagement;
+    }
     if ("annyAutoSubscribe" in body) {
       if (typeof body.annyAutoSubscribe !== "boolean") throw new Error("annyAutoSubscribe ist ungültig");
       data.annyAutoSubscribe = body.annyAutoSubscribe;
