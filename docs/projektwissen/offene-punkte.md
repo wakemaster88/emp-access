@@ -19,6 +19,11 @@ Stand 8. November 2026. Erledigtes bitte streichen.
 - MCP-Schnittstelle: Dürfen Türen und Tore über MCP geschaltet werden
   (Stufe `access`, `MCP_OFFERED_LEVELS`)?
 - Vereinsportal: Soll der Zugang nur außerhalb der Betriebszeit gelten?
+- Übernachtung (02.12.2026): Die Standardtexte der Mietverträge
+  (Einzel- und Dauerübernachtung, `src/lib/lodging-contract-text.ts`) rechtlich
+  prüfen lassen, vor allem Befristung, Kündigung, Nebenkostenpauschale und
+  Meldeschein. Anpassen geht ohne Code unter *Übernachtung › Einstellungen*.
+  Dort auch Vermieter und Bankverbindung eintragen.
 - Betriebszeiten-Automationen (22.11.2026): Sollen Display Shop, Musikanlage,
   Movingheads und Effektlicht im Insel-Technikraum, Licht in den Umkleiden und
   Tischlampen Gastro eigene Regeln zur Betriebszeit bekommen? Heute meldet nur

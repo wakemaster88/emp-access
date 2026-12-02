@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Archive,
   BarChart3,
+  BedDouble,
   Boxes,
   Building,
   Building2,
@@ -71,7 +72,8 @@ export interface NavGroup {
  *  - Gäste:                 Wer kommt, was hat er gekauft, was gehört ihm?
  *                           (künftig: Kundenkartei, Bewertungen)
  *  - Angebot:               Was verkaufen wir, wo gilt es, wann ist geöffnet,
- *                           was zeigen die Anzeigen dazu?
+ *                           was zeigen die Anzeigen dazu? (auch Zimmer zum
+ *                           Übernachten mit Mietvertrag)
  *                           (künftig: Preise, Kurse, Verleih)
  *  - Warenwirtschaft:       Was haben wir auf Lager, was ist es wert, was
  *                           steht im Inventar?
@@ -122,6 +124,7 @@ export const navGroups: NavGroup[] = [
       { href: "/services", label: "Services", icon: Package, keywords: ["leistungen", "produkte"] },
       { href: "/areas", label: "Ressourcen", icon: MapPin, keywords: ["bereiche", "anlagen"] },
       { href: "/veranstaltungen", label: "Veranstaltungen", icon: PartyPopper, keywords: ["rooftop", "lounge", "events", "feier", "partner", "belegung"] },
+      { href: "/uebernachtung", label: "Übernachtung", icon: BedDouble, keywords: ["zimmer", "mietvertrag", "miete", "dauermieter", "beherbergung", "unterkunft", "gästezimmer"] },
       { href: "/betriebszeiten", label: "Betriebszeiten", icon: CalendarClock, keywords: ["öffnungszeiten", "kalender"] },
       { href: "/monitors", label: "Monitore", icon: MonitorCog, keywords: ["anzeigen", "bildschirm", "display"] },
     ],

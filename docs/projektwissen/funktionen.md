@@ -4,6 +4,44 @@ Kurzbeschreibungen der Funktionen, die weder im Haupt-README noch in
 `hub/README.md` stehen. Die Hub-Assistent-Funktionen (Wächter,
 Früherkennung, Belegung, Energie, Mäher) beschreibt `hub/README.md`.
 
+## Übernachtung mit Mietverträgen (02.12.2026)
+
+Aaron: „Modul Übernachtung, wo man Zimmer anlegen kann und dann
+Einzelübernachtung und Dauerübernachtung anlegen kann mit passenden
+Mietverträgen.“
+
+- Menü *Angebot › Übernachtung* (`/uebernachtung`) mit drei Reitern:
+  *Belegung* (Kennzahlen, Belegungsplan 14 Tage, Liste), *Zimmer*,
+  *Einstellungen* (nur Verwaltung).
+- Tabellen `LodgingRoom`, `LodgingStay`, `LodgingSettings` (Migration
+  `20261202100000_lodging`, nur neue Tabellen). Regeln ohne Datenbank in
+  `src/lib/lodging-rules.ts`, Server-Hilfen in `src/lib/lodging-server.ts`,
+  Endpunkte unter `/api/uebernachtung/…`.
+- Einzelübernachtung (`kind` „SHORT“): Anreise bis Abreise, der Abreisetag ist
+  für den nächsten Gast frei. Preis je Nacht plus Endreinigung. Dauerübernachtung
+  („LONG“): Mietbeginn, Mietende leer = unbefristet, das Mietende ist belegt.
+  Miete plus Nebenkostenpauschale je Monat. Die Preise des Zimmers sind nur
+  Vorschläge; jede Übernachtung speichert ihre Beträge.
+- Belegung: ein Zimmer geht immer nur an eine Übernachtung zugleich; mit
+  *Betten einzeln vergeben* (`shared`, Mehrbettzimmer) zählen die Personen
+  gegen die Schlafplätze. Überschneidung lehnt der Server mit Namen und
+  Zeitraum ab. Stornierte Übernachtungen belegen nichts. Absagen über
+  *Storniert*, endgültig löschen nur Verwaltung. Ein Zimmer mit
+  Übernachtungen lässt sich nicht löschen, nur auf inaktiv stellen.
+- Mietvertrag als PDF (jsPDF, `src/lib/lodging-contract.ts`), immer frisch aus
+  den gespeicherten Daten: `/api/uebernachtung/stays/<id>/contract`
+  (`?download=1` lädt herunter). Nummer `E-<Jahr>-<id>` bzw. `D-<Jahr>-<id>`.
+  Einzel heißt „Mietvertrag Einzelübernachtung (Beherbergungsvertrag)“, Dauer
+  „Mietvertrag Dauerübernachtung (möbliertes Zimmer)“.
+- Vertragstexte: Standardtexte in `src/lib/lodging-contract-text.ts`, eigene
+  Texte je Art in den Einstellungen mit Platzhaltern wie `{Gast}`,
+  `{Gesamtmiete}`; unbekannte Platzhalter bleiben sichtbar stehen. Ein Text
+  gleich dem Standard wird nicht gespeichert (bleibt `null`), damit
+  Verbesserungen am Standard ankommen. *Muster ansehen* zeigt den gespeicherten
+  Stand mit Beispieldaten. Die Standardtexte sind Vorlagen und noch nicht
+  rechtlich geprüft.
+- Bankverbindung steht nur in der Datenbank (Einstellungen), nie im Repo.
+
 ## Audio am Check-in-Monitor steuern, Musik stumm (28.11.2026)
 
 Aaron: „Audio noch steuern hier mit Mute-Option für Musik, Durchsagen sollen

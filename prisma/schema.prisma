@@ -296,6 +296,9 @@ model Account {
   venueExtras            VenueExtra[]
   venueEvents            VenueEvent[]
   venueEventDocuments    VenueEventDocument[]
+  lodgingRooms           LodgingRoom[]
+  lodgingStays           LodgingStay[]
+  lodgingSettings        LodgingSettings?
 }
 
 model Admin {
@@ -5264,4 +5267,112 @@ model SocialMetaConnection {
   lastErrorAt DateTime?
   statsSyncAt DateTime?
   updatedAt   DateTime  @updatedAt
+}
+
+/// Zimmer für Übernachtungen (Angebot › Übernachtung). Darauf werden
+/// Einzel- und Dauerübernachtungen angelegt. Die Preise sind Vorschläge für
+/// neue Übernachtungen; jede Übernachtung speichert ihre eigenen Beträge.
+model LodgingRoom {
+  id                Int           @id @default(autoincrement())
+  accountId         Int
+  account           Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name              String
+  /// Lage oder Anschrift des Zimmers, so wie sie im Vertrag steht. Leer: die
+  /// Anschrift des Vermieters aus den Einstellungen.
+  address           String?
+  /// Ausstattung, steht im Vertrag (z. B. „Bett 140 cm, Schrank, Dusche/WC“).
+  equipment         String?
+  /// Schlafplätze, also höchstens so viele Personen je Übernachtung.
+  beds              Int           @default(1)
+  /// Betten einzeln vergeben (Mehrbettzimmer): mehrere Übernachtungen
+  /// zugleich, solange die Personen zusammen in die Betten passen. Aus: das
+  /// Zimmer geht immer nur an eine Übernachtung.
+  shared            Boolean       @default(false)
+  sizeSqm           Float?
+  /// Vorschläge in Cent für neue Übernachtungen.
+  nightlyPriceCents Int?
+  monthlyRentCents  Int?
+  utilitiesCents    Int?
+  depositCents      Int?
+  /// Aus: taucht beim Anlegen nicht mehr auf, bestehende Übernachtungen bleiben.
+  active            Boolean       @default(true)
+  notes             String?
+  sortOrder         Int           @default(0)
+  stays             LodgingStay[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@unique([accountId, name])
+}
+
+/// Eine Übernachtung in einem Zimmer: Einzelübernachtung (kind "SHORT",
+/// Anreise bis Abreise) oder Dauerübernachtung (kind "LONG", Mietbeginn bis
+/// Mietende oder unbefristet). Daraus entsteht der passende Vertrag als PDF
+/// (src/lib/lodging-contract.ts).
+model LodgingStay {
+  id                Int         @id @default(autoincrement())
+  accountId         Int
+  account           Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  roomId            Int
+  room              LodgingRoom @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  /// "SHORT" Einzelübernachtung | "LONG" Dauerübernachtung
+  kind              String
+  /// "CONFIRMED" | "CANCELLED" (storniert, gibt das Zimmer frei)
+  status            String      @default("CONFIRMED")
+  firstName         String
+  lastName          String
+  birthDate         DateTime?   @db.Date
+  street            String?
+  zip               String?
+  city              String?
+  country           String?
+  email             String?
+  phone             String?
+  /// Personen im Zimmer (Gast plus Begleitung).
+  persons           Int         @default(1)
+  /// Anreise bzw. Mietbeginn.
+  startDate         DateTime    @db.Date
+  /// SHORT: Abreisetag (das Zimmer ist an diesem Tag wieder frei).
+  /// LONG: letzter Miettag; leer = unbefristet.
+  endDate           DateTime?   @db.Date
+  /// SHORT: Preis je Nacht und Endreinigung (einmalig).
+  nightlyPriceCents Int?
+  cleaningFeeCents  Int?
+  /// LONG: Miete und Nebenkosten-Pauschale je Monat.
+  monthlyRentCents  Int?
+  utilitiesCents    Int?
+  depositCents      Int?
+  /// Besondere Vereinbarungen, stehen im Vertrag.
+  terms             String?
+  /// Interne Notiz, steht nicht im Vertrag.
+  notes             String?
+  createdBy         String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@index([accountId, startDate])
+  @@index([roomId, startDate])
+}
+
+/// Vermieterangaben und Vertragstexte für Übernachtungen, höchstens eine je
+/// Mandant. Leere Vertragstexte bedeuten: Standardtext aus dem Code.
+model LodgingSettings {
+  id                     Int      @id @default(autoincrement())
+  accountId              Int      @unique
+  account                Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  landlordName           String?
+  landlordAddress        String?
+  landlordRepresentative String?
+  landlordContact        String?
+  /// Kontoinhaber, IBAN, Bank (steht im Vertrag für Zahlungen).
+  bankAccount            String?
+  checkInTime            String?
+  checkOutTime           String?
+  shortContractText      String?
+  longContractText       String?
+  /// Hausordnung als Anlage zu beiden Verträgen. Leer: keine Anlage.
+  houseRules             String?
+  updatedBy              String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 }
