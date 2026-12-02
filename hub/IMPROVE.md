@@ -1909,3 +1909,33 @@ Neue Einstellung je Kamera „Livebild und Vorschau“ (Cloud: Camera.liveMode).
 - go2rtc selbst bleibt im LAN erreichbar; die Sperre gilt für den Proxy der Zentrale, nicht für einen direkten Zugriff auf go2rtc (go2rtc.yaml und Kiosk unverändert).
 - Das Tippen bei „nur auf Tippen“ prüft der Hub nicht selbst: `/api/go2rtc/webrtc`, `/api/go2rtc/frame.jpeg` und `/api/live/boxes` geben einen erlaubten Stream jederzeit heraus; wann das Bild startet, entscheidet die Oberfläche.
 - Die Zuordnung Stream zu Kamera geht über den Host; mehrere Kanäle an einem Host sind nicht abgebildet. Teilt sich eine Kamera mit „nur auf Tippen“ den Host mit einer Kamera mit „automatisch“, kann ihr Bild über den Stream der automatischen Kamera erscheinen. Teilt sich eine Kamera mit „automatisch“ den Host mit einer Kamera mit „aus“, bekommt sie 403. Dasselbe gilt für den Stream `doorbird`: Gehört er per Host einer DoorBird mit „nur auf Tippen“, zeigt eine automatische DoorBird ohne eigenen Stream ihn trotzdem sofort.
+
+## 2026-12-02 (Lieferdienst am Tor: DHL/Deutsche Post öffnet beim Klingeln)
+
+Aaron: „Das DHL- und Deutsche-Post-Auto soll automatisch erkannt werden und das Tor aufgehen.“ Neue Einstellung je Kamera; die Kamera Eingang bleibt auf „Erkennen und melden“, bis der Betreiber auf „Erkennen und Tor öffnen“ umstellt.
+
+**Befund** (Cloud-Sichtungen seit 09.11., Hub-Log 25.11., 26.11., 02.12.)
+
+- 12 Lieferdienst-Sichtungen an der Kamera Eingang: 9 × DHL (immer derselbe Wagen, Kennzeichen sicher gelesen), 2 × GLS, 1 × DPD. Keine ist geöffnet worden: die Kamera steht auf „melden“.
+- Auch mit „Tor öffnen“ hätte der Hub nur 1 von 3 DHL-Ankünften mit Log geöffnet: Die Aufschrift stand am 25.11. und 02.12. nur auf 1 von 2 nötigen Bildern („nur auf 1/2 Bildern – kein Treffer“), erkannt wurde der Wagen dann nur am gemerkten Kennzeichen, und das öffnete nie. Am 02.12. lasen nur 3 der 17 Burst-Bilder ein Fahrzeug in Mindestgröße (3,5 bis 13,2 %), die übrigen lagen unter 2 %.
+- Ablauf jedes Mal gleich (7 Ankünfte mit Klingel-Ereignis): VEHICLE an der Kamera Eingang, nach 16 bis 20 s ist die Lieferdienst-Prüfung fertig, 7 bis 35 s danach klingelt der Fahrer an der DoorBird. Am 02.12. stand der Wagen danach über 2 Minuten im Halteverbot vor dem Tor (Ansage 11:58).
+- Die Kamera sieht den Wagen auch beim Rausfahren (26.11.: zweite Sichtung 2 Minuten nach der ersten, nur am Kennzeichen).
+
+**Änderungen**
+
+- Regeln (`delivery-gate-rules.ts` mit Tests): Belege „Aufschrift“ (mindestens 2 Bilder), „Aufschrift und Kennzeichen“ (1 Bild und das Kennzeichen als dieselbe Marke gemerkt) und „Kennzeichen“ (nur gemerkt, öffnet erst ab 2 früheren Besuchen und nur mit Klingel). Geöffnet wird nur für die in der Kamera gewählten Marken, im Zeitfenster, außerhalb der Sperrzeit und nicht für ein Kennzeichen, das in der letzten Stunde schon hereingelassen wurde (Ausfahrt).
+- „Erst beim Klingeln öffnen“ (ab Werk an): Der Hub merkt sich den Treffer und öffnet, wenn an der DoorBird des Tors binnen `HUB_DELIVERY_BELL_WAIT_S` (180 s) geklingelt wird; hat es bis 60 s vor dem Treffer geklingelt, öffnet er gleich. Aus: Aufschrift öffnet sofort, nur am Kennzeichen wartet weiter aufs Klingeln.
+- Klingel als Signal (`doorbell-bus.ts` mit Tests): `doorbird.ts` meldet jede Klingel, `delivery.ts` hört zu. Ist der Öffnen-Befehl sicher nicht angekommen, ein zweiter Versuch nach 3 s.
+- Protokoll: Hub-Log-Zeile „Lieferdienst …: DHL (…) – Tor geöffnet beim Klingeln“ bzw. „… fehlgeschlagen: …“, Zähler `delivery.armed`, `delivery.opened`, `delivery.open_failed`, `delivery.opened_direct`. Jede Öffnung und jeder Fehlversuch geht an `POST /api/hub/delivery-gate` (3 Wiederholungen nach 5/30/120 s): Geräte-Protokoll (Quelle „lieferdienst“), Sichtung „Tor geöffnet“ (Fahrzeuge › Sichtungen, Dashboard), Push mit demselben Tag wie „Es hat geklingelt“ (ersetzt sie). Das Telegram-Foto zur Klingel sagt „… erkannt – Tor automatisch geöffnet“ und hat dann keinen Öffnen-Knopf.
+- Cloud: Kamera-Einstellung „Tor öffnen für“ (Marken, neu nur DHL / Deutsche Post vorgewählt) und „Erst beim Klingeln öffnen“; Migration `20261202120000_camera_delivery_gate` (zwei Spalten, nur additiv). Die Push zur Sichtung sagt bei wartendem Treffer „Tor öffnet automatisch beim Klingeln“.
+
+**Messpunkte**
+
+- Nach dem Einschalten je DHL-Besuch: `delivery.armed` und danach `delivery.opened` (Klingel) im selben Besuch; „Treffer zu alt“ im Log heißt, die 180 s reichen nicht.
+- Zeilen „dasselbe Fahrzeug wurde schon hereingelassen“ beim Rausfahren; fehlen sie, fährt der Wagen anders raus oder das Kennzeichen wird beim Rausfahren nicht gelesen.
+
+**Bewusst offen**
+
+- Wer „DHL“ auf ein Auto schreibt und klingelt, kommt im Zeitfenster rein. Dagegen: Markenauswahl, Klingel, Zeitfenster, Sperrzeit und der Push bei jeder Öffnung.
+- Das Halteverbot meldet einen wartenden Lieferwagen weiter; mit offenem Tor steht er dort nicht mehr lange.
+- Treffer und Sperrzeit liegen nur im Speicher des Hubs; nach einem Neustart wartet kein Treffer mehr.

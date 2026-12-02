@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { validateApiToken } from "@/lib/api-token-auth";
 import { sendTelegramPhoto } from "@/lib/telegram";
 import { escapeTelegramHtml } from "@/lib/telegram-text";
+import { deliveryBrandLabel } from "@/lib/delivery-brands";
 
 /**
  * Öffnungswunsch am Tor (Token-Auth, vom Hub):
@@ -9,6 +10,9 @@ import { escapeTelegramHtml } from "@/lib/telegram-text";
  * Tor steht (MOTION + Vision-Check) oder geklingelt wird. Wir senden das
  * Foto per Telegram mit Inline-Button "Tor öffnen" – der Klick landet im
  * Telegram-Webhook und legt einen DOORBIRD_OPEN-Task an.
+ *
+ * Hat der Hub für einen erkannten Lieferdienst schon geöffnet
+ * (`delivery=DHL&deliveryOpened=1`), sagt das Foto das und hat keinen Knopf.
  */
 export async function POST(request: NextRequest) {
   const auth = await validateApiToken(request);
@@ -22,6 +26,9 @@ export async function POST(request: NextRequest) {
   const trigger = request.nextUrl.searchParams.get("trigger") === "DOORBELL"
     ? "DOORBELL"
     : "MOTION";
+  const deliveryRaw = request.nextUrl.searchParams.get("delivery")?.trim().toUpperCase() ?? "";
+  const delivery = /^[A-Z]{2,12}$/.test(deliveryRaw) ? deliveryRaw : null;
+  const deliveryOpened = !!delivery && request.nextUrl.searchParams.get("deliveryOpened") === "1";
 
   const camera = await db.camera.findFirst({
     where: { id: cameraId, accountId: account.id, kind: "DOORBIRD" },
@@ -51,16 +58,21 @@ export async function POST(request: NextRequest) {
   }).format(new Date());
 
   const title = trigger === "DOORBELL" ? "🔔 Klingel am Tor" : "🚗 Fahrzeug am Tor";
-  const caption = `<b>${title}</b>\n${escapeTelegramHtml(camera.name)} · ${timeStr} Uhr`;
+  const deliveryLine = delivery
+    ? `\n${escapeTelegramHtml(deliveryBrandLabel(delivery))} erkannt – ${
+        deliveryOpened ? "Tor automatisch geöffnet" : "automatisches Öffnen fehlgeschlagen"
+      }`
+    : "";
+  const caption = `<b>${title}</b>${deliveryLine}\n${escapeTelegramHtml(camera.name)} · ${timeStr} Uhr`;
 
   let sent = 0;
   for (const tg of telegramConfigs) {
     try {
-      const res = await sendTelegramPhoto(tg.botToken, tg.chatId, body, caption, "HTML", {
-        inline_keyboard: [
-          [{ text: "🚪 Tor öffnen", callback_data: `door:${camera.id}` }],
-        ],
-      });
+      // Schon offen: kein Knopf, sonst öffnet jemand ein zweites Mal.
+      const keyboard = deliveryOpened
+        ? undefined
+        : { inline_keyboard: [[{ text: "🚪 Tor öffnen", callback_data: `door:${camera.id}` }]] };
+      const res = await sendTelegramPhoto(tg.botToken, tg.chatId, body, caption, "HTML", keyboard);
       if (res.ok) sent++;
       else console.error("[doorbird-gate] telegram failed:", res.description);
     } catch (err) {

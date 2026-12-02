@@ -35,6 +35,8 @@ export async function GET(request: NextRequest) {
       deliveryMode: true,
       deliveryFrom: true,
       deliveryTo: true,
+      deliveryBrands: true,
+      deliveryBell: true,
       // Einstellung „Wächter“ je Kamera (sentinel.ts am Hub); null = wie der Raum.
       sentinelMode: true,
       // Livebild und Vorschau je Kamera (live-mode-rules.ts am Hub); null = automatisch.

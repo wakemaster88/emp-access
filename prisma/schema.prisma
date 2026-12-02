@@ -2057,6 +2057,12 @@ model Camera {
   /// Zeitfenster "HH:mm" fuer das Oeffnen; null = Hub-Standard 07:00–20:00.
   deliveryFrom        String?
   deliveryTo          String?
+  /// Marken, fuer die das Tor oeffnet (kommagetrennt, z. B. "DHL"); null = alle.
+  /// Andere erkannte Marken werden nur gemeldet.
+  deliveryBrands      String?
+  /// Erst oeffnen, wenn an der DoorBird des Tors geklingelt wird (bis 3 min
+  /// nach der Erkennung). false = bei sicher gelesener Aufschrift sofort.
+  deliveryBell        Boolean              @default(true)
   /// Waechter des Hubs auf dieser Kamera: null = wie der Raum (bewacht,
   /// solange der Raum geschlossen ist; ohne Betriebszeit im Nachtfenster),
   /// "NIGHT" = nur im Nachtfenster, "OFF" = nicht bewerten.

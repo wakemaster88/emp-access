@@ -44,6 +44,8 @@ export async function PUT(
       deliveryMode: true,
       deliveryFrom: true,
       deliveryTo: true,
+      deliveryBrands: true,
+      deliveryBell: true,
       sentinelMode: true,
       liveMode: true,
       notes: true,

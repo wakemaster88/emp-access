@@ -24,6 +24,8 @@ export default async function FahrzeugePage() {
     matched: true,
     shellyTriggered: true,
     shellyOk: true,
+    deliveryBrand: true,
+    deliveryOpened: true,
     seenAt: true,
     camera: { select: { id: true, name: true } },
     allowedVehicle: { select: { id: true, name: true, plate: true } },

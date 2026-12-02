@@ -26,6 +26,8 @@ const DETECTION_KEYS = [
   "deliveryMode",
   "deliveryFrom",
   "deliveryTo",
+  "deliveryBrands",
+  "deliveryBell",
   "sentinelMode",
 ] as const;
 
@@ -43,6 +45,7 @@ const ENV_SETTINGS: Array<{ key: string; label: string; fallback: string }> = [
   { key: "HUB_DELIVERY_COOLDOWN_MIN", label: "Lieferdienst: Sperrzeit nach Öffnung (min)", fallback: "5" },
   { key: "HUB_DELIVERY_DAYS", label: "Lieferdienst: Öffnungstage (1=Mo … 7=So)", fallback: "1,2,3,4,5,6" },
   { key: "HUB_DELIVERY_DOORBIRD_ID", label: "Lieferdienst: DoorBird-Kamera-ID", fallback: "einziger DoorBird" },
+  { key: "HUB_DELIVERY_BELL_WAIT_S", label: "Lieferdienst: Klingeln öffnet bis (s nach Erkennung)", fallback: "180" },
   { key: "HUB_NOPARK_MINUTES", label: "Halteverbot: Standzeit (min)", fallback: "2" },
   { key: "HUB_NOPARK_INTERVAL", label: "Halteverbot: Prüftakt bei belegter Fläche (s)", fallback: "20" },
   { key: "HUB_NOPARK_FIXED_INTERVAL", label: "Halteverbot: fester Prüftakt", fallback: "aus (leer 60 s, nachts 120 s)" },
@@ -69,6 +72,8 @@ function cameraSettings(c: CameraConfig) {
     deliveryMode: c.deliveryMode ?? null,
     deliveryFrom: c.deliveryFrom ?? null,
     deliveryTo: c.deliveryTo ?? null,
+    deliveryBrands: c.deliveryBrands ?? null,
+    deliveryBell: c.deliveryBell !== false,
     // Einstellung „Wächter“: null = wie der Raum (auch bei einer älteren Cloud ohne das Feld).
     sentinelMode: c.sentinelMode ?? null,
     // Livebild und Vorschau: nur Anzeige (eingestellt wird in der Cloud). Bei „aus“ kein Bild für die Zonen.

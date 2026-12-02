@@ -36,6 +36,8 @@ export async function processVehicleSighting(opts: {
   deliveryBrand?: string | null;
   /** Hub hat fuer den Lieferdienst das Tor geoeffnet. */
   deliveryOpened?: boolean;
+  /** Hub oeffnet fuer den Lieferdienst, sobald am Tor geklingelt wird. */
+  deliveryArmed?: boolean;
   /** Von Hand ausgeloest: angemeldeter Benutzer, steht im DoorBird-Task. */
   by?: HubTaskActor;
 }): Promise<{
@@ -233,7 +235,9 @@ export async function processVehicleSighting(opts: {
         : `${opts.deliveryBrand} am ${cam?.name ?? "Tor"}`,
       body: opts.deliveryOpened
         ? `Lieferdienst erkannt${plateRaw ? ` · ${plateRaw}` : ""}`
-        : `Lieferdienst erkannt${plateRaw ? ` · ${plateRaw}` : ""} – Tor öffnen in der Kamera-Zentrale`,
+        : opts.deliveryArmed
+          ? `Lieferdienst erkannt${plateRaw ? ` · ${plateRaw}` : ""} – Tor öffnet automatisch beim Klingeln`
+          : `Lieferdienst erkannt${plateRaw ? ` · ${plateRaw}` : ""} – Tor öffnen in der Kamera-Zentrale`,
       url: "/cameras",
       tag: `delivery-${opts.cameraId}`,
     }).catch((err) => console.error("[vehicles] delivery push failed:", err));

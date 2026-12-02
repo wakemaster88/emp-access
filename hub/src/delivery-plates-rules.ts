@@ -1,8 +1,8 @@
 /**
  * Lieferdienst am Kennzeichen wiedererkennen: Kennzeichen, an denen schon
  * einmal eine Marke gelesen wurde, mit der Marke merken. Reine Logik, Datei
- * und Ablauf in delivery.ts. Ein gemerktes Kennzeichen loest nur Meldungen
- * aus, nie das Tor (dafuer das Kennzeichen als freigegebenes Fahrzeug eintragen).
+ * und Ablauf in delivery.ts. Ein gemerktes Kennzeichen allein oeffnet das Tor
+ * nur mit Klingel und nach mehreren Besuchen (delivery-gate-rules.ts).
  */
 import { normalizePlate } from "./agent/repeat-vehicles.js";
 
@@ -25,10 +25,15 @@ function plateKey(plate: string): string | null {
   return k.length >= 4 ? k : null;
 }
 
-export function brandForPlate(mem: PlateMemory, plate: string, now: number): string | null {
+/** Gemerkter Eintrag zum Kennzeichen (nicht abgelaufen), sonst null. */
+export function plateEntry(mem: PlateMemory, plate: string, now: number): PlateEntry | null {
   const k = plateKey(plate);
   const e = k ? mem[k] : undefined;
-  return e && now - e.lastAt < PLATE_TTL_MS ? e.brand : null;
+  return e && now - e.lastAt < PLATE_TTL_MS ? e : null;
+}
+
+export function brandForPlate(mem: PlateMemory, plate: string, now: number): string | null {
+  return plateEntry(mem, plate, now)?.brand ?? null;
 }
 
 /** Sichtung mit Marke verbuchen. true = neu gelernt. */
