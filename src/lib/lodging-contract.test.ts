@@ -89,3 +89,55 @@ test("PDF entsteht für beide Arten, mit Hausordnung als zweite Seite", () => {
 test("Dateiname ohne Umlaute", () => {
   assert.equal(lodgingContractFileName(stay), "mietvertrag-e-2026-0003-muessig.pdf");
 });
+
+// 4×2-PNG (Graustufen) als Unterschrift.
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAAAAABawyK/AAAAEElEQVR4nGNg+P//Pwj/BwAe6wb6HfuhiwAAAABJRU5ErkJggg==";
+
+test("Unterschrieben per Link: Bilder und Protokoll als eigene Seite", () => {
+  const preview = buildLodgingContractPdf({
+    stay,
+    room,
+    landlord,
+    printedOn: "2026-12-02",
+    signing: { landlordImage: PNG, preparedAt: "2026-12-02T10:40:00Z", preparedBy: "Aaron" },
+  });
+  const signed = buildLodgingContractPdf({
+    stay,
+    room,
+    landlord,
+    printedOn: "2026-12-02",
+    signing: {
+      landlordImage: PNG,
+      preparedAt: "2026-12-02T10:40:00Z",
+      preparedBy: "Aaron",
+      tenant: {
+        image: PNG,
+        name: "Erika Müßig",
+        signedAt: "2026-12-02T10:58:00Z",
+        viewedAt: "2026-12-02T10:45:00Z",
+        expiresAt: "2026-12-16T10:40:00Z",
+        ip: "203.0.113.7",
+        userAgent: "Testgerät",
+        consent: "Ich habe den Mietvertrag gelesen und bin mit ihm einverstanden.",
+        contentHash: "a".repeat(64),
+      },
+    },
+  });
+  const p = Buffer.from(preview).toString("latin1");
+  const s = Buffer.from(signed).toString("latin1");
+  const pages = (pdf: string) => Number(/\/Type \/Pages[\s\S]*?\/Count (\d+)/.exec(pdf)?.[1]);
+  assert.ok(pages(p) >= 1);
+  assert.equal(pages(s), pages(p) + 1, "unterschrieben: Vertrag plus Protokollseite");
+  assert.ok(/\/Subtype \/Image/.test(s), "Unterschrift als Bild eingebettet");
+});
+
+test("Kaputtes Unterschriftsbild verhindert den Vertrag nicht", () => {
+  const pdf = buildLodgingContractPdf({
+    stay,
+    room,
+    landlord,
+    printedOn: "2026-12-02",
+    signing: { landlordImage: "data:image/png;base64,AAAA", preparedAt: "2026-12-02T10:40:00Z", preparedBy: null },
+  });
+  assert.equal(Buffer.from(pdf).subarray(0, 5).toString(), "%PDF-");
+});

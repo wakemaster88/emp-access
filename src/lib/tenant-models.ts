@@ -60,6 +60,7 @@ export const TENANT_MODELS = new Set<string>([
   "Locker",
   "LodgingRoom",
   "LodgingSettings",
+  "LodgingSignature",
   "LodgingStay",
   "LostItem",
   "McpToken",

@@ -18,8 +18,12 @@ type Point = { x: number; y: number };
 type Stroke = Point[];
 
 export interface SignaturePadHandle {
-  /** PNG-Data-URL mit weissem Hintergrund, oder null wenn leer. */
-  toDataUrl: () => string | null;
+  /**
+   * PNG-Data-URL mit weissem Hintergrund, oder null wenn leer. `trim`
+   * schneidet auf die Striche zu (mit etwas Rand), damit die Unterschrift im
+   * PDF nicht als kleiner Fleck in einer grossen weissen Flaeche landet.
+   */
+  toDataUrl: (options?: { trim?: boolean }) => string | null;
   clear: () => void;
 }
 
@@ -150,24 +154,43 @@ export function SignaturePad({
     ref,
     () => ({
       clear,
-      toDataUrl: () => {
+      toDataUrl: (options) => {
         const canvas = canvasRef.current;
         if (!canvas || strokesRef.current.length === 0) return null;
+
+        // Ausschnitt in Canvas-Pixeln: ganzes Feld oder die Striche plus Rand.
+        let sx = 0;
+        let sy = 0;
+        let sw = canvas.width;
+        let sh = canvas.height;
+        if (options?.trim) {
+          const dpr = canvas.width / Math.max(1, canvas.clientWidth);
+          const pts = strokesRef.current.flat();
+          const pad = 8;
+          const minX = Math.max(0, Math.min(...pts.map((p) => p.x)) - pad);
+          const minY = Math.max(0, Math.min(...pts.map((p) => p.y)) - pad);
+          const maxX = Math.min(canvas.clientWidth, Math.max(...pts.map((p) => p.x)) + pad);
+          const maxY = Math.min(height, Math.max(...pts.map((p) => p.y)) + pad);
+          sx = Math.floor(minX * dpr);
+          sy = Math.floor(minY * dpr);
+          sw = Math.max(1, Math.ceil((maxX - minX) * dpr));
+          sh = Math.max(1, Math.ceil((maxY - minY) * dpr));
+        }
 
         // Auf weissem Grund exportieren – das Canvas ist transparent und
         // waere im PDF sonst unsichtbar.
         const out = document.createElement("canvas");
-        out.width = canvas.width;
-        out.height = canvas.height;
+        out.width = sw;
+        out.height = sh;
         const ctx = out.getContext("2d");
         if (!ctx) return null;
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, out.width, out.height);
-        ctx.drawImage(canvas, 0, 0);
+        ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
         return out.toDataURL("image/png");
       },
     }),
-    [clear],
+    [clear, height],
   );
 
   return (

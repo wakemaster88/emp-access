@@ -1,12 +1,11 @@
 import { jsPDF } from "jspdf";
 import { contractNumber, formatYmd } from "./lodging-rules";
+import { formatDateTime } from "./lodging-signature";
 import {
   CONTRACT_SUBTITLE,
   CONTRACT_TITLE,
   contractFacts,
-  contractValues,
-  defaultContractText,
-  fillPlaceholders,
+  filledContractText,
   landlordLines,
   partyLabel,
   partyLines,
@@ -33,6 +32,27 @@ export interface LodgingContractInput {
   printedOn: string;
   /** Musterausdruck aus den Einstellungen: Hinweis im Kopf. */
   sample?: boolean;
+  /** Vertrag zum Unterschreiben per Link: Unterschriften als Bild, Protokoll als letzte Seite. */
+  signing?: ContractSigning;
+}
+
+export interface ContractSigning {
+  /** Unterschrift des Vermieters (PNG-Data-URL) oder null. */
+  landlordImage: string | null;
+  preparedAt: string;
+  preparedBy: string | null;
+  /** Fehlt, solange der Gast noch nicht unterschrieben hat. */
+  tenant?: {
+    image: string;
+    name: string;
+    signedAt: string;
+    viewedAt: string | null;
+    expiresAt: string;
+    ip: string | null;
+    userAgent: string | null;
+    consent: string;
+    contentHash: string;
+  };
 }
 
 const PAGE_W = 210;
@@ -187,8 +207,7 @@ export function buildLodgingContractPdf(input: LodgingContractInput): ArrayBuffe
   y += 2;
 
   // ── Vertragstext ──
-  const values = contractValues(stay, room, landlord, { number, printedOn: input.printedOn });
-  const body = fillPlaceholders(landlord.contractText?.trim() || defaultContractText(stay.kind), values);
+  const body = filledContractText(stay, room, landlord, { number, printedOn: input.printedOn });
   const blocks = body.split(/\r?\n/);
   for (const raw of blocks) {
     const line = raw.trim();
@@ -212,22 +231,66 @@ export function buildLodgingContractPdf(input: LodgingContractInput): ArrayBuffe
   }
 
   // ── Unterschriften ──
-  ensure(44);
-  y += 12;
   const sigW = (CONTENT_W - 12) / 2;
-  const signature = (x: number, label: string, name: string) => {
-    pdf.setDrawColor(120, 120, 120);
-    pdf.setLineWidth(0.25);
-    pdf.line(x, y, x + sigW, y);
-    font("normal", 8.5);
-    ink(MUTED);
-    pdf.text("Ort, Datum", x, y + 4);
-    pdf.line(x, y + 20, x + sigW, y + 20);
-    pdf.text(pdfSafe(`${label}: ${name}`), x, y + 24);
+  const guestName = `${stay.firstName} ${stay.lastName}`;
+  /** Bild in ein Feld einpassen, unten bündig, Seitenverhältnis bleibt. */
+  const drawImage = (image: string | null | undefined, x: number, bottom: number, maxW: number, maxH: number) => {
+    if (!image) return;
+    try {
+      const props = pdf.getImageProperties(image);
+      const scale = Math.min(maxW / props.width, maxH / props.height);
+      const w = props.width * scale;
+      const h = props.height * scale;
+      pdf.addImage(image, "PNG", x, bottom - h, w, h);
+    } catch {
+      // Ein kaputtes Bild darf den Vertrag nicht verhindern.
+    }
   };
-  signature(M, "Vermieter", landlord.name);
-  signature(M + sigW + 12, partyLabel(stay.kind), `${stay.firstName} ${stay.lastName}`);
-  y += 30;
+  const signing = input.signing;
+  if (!signing) {
+    ensure(44);
+    y += 12;
+    const signature = (x: number, label: string, name: string) => {
+      pdf.setDrawColor(120, 120, 120);
+      pdf.setLineWidth(0.25);
+      pdf.line(x, y, x + sigW, y);
+      font("normal", 8.5);
+      ink(MUTED);
+      pdf.text("Ort, Datum", x, y + 4);
+      pdf.line(x, y + 20, x + sigW, y + 20);
+      pdf.text(pdfSafe(`${label}: ${name}`), x, y + 24);
+    };
+    signature(M, "Vermieter", landlord.name);
+    signature(M + sigW + 12, partyLabel(stay.kind), guestName);
+    y += 30;
+  } else {
+    ensure(46);
+    y += 8;
+    const lineY = y + 22;
+    const signature = (x: number, label: string, name: string, image: string | null | undefined, notes: string[]) => {
+      drawImage(image, x, lineY - 1, sigW, 20);
+      pdf.setDrawColor(120, 120, 120);
+      pdf.setLineWidth(0.25);
+      pdf.line(x, lineY, x + sigW, lineY);
+      font("normal", 8.5);
+      ink(INK);
+      pdf.text(pdfSafe(`${label}: ${name}`), x, lineY + 4.5);
+      ink(MUTED);
+      notes.forEach((n, i) => pdf.text(pdfSafe(n), x, lineY + 8.8 + i * 4));
+    };
+    signature(M, "Vermieter", landlord.name, signing.landlordImage, [
+      `Zur Unterschrift bereitgestellt am ${formatDateTime(signing.preparedAt)}`,
+    ]);
+    const t = signing.tenant;
+    signature(
+      M + sigW + 12,
+      partyLabel(stay.kind),
+      t ? t.name : guestName,
+      t?.image,
+      t ? [`Elektronisch unterschrieben am ${formatDateTime(t.signedAt)}`, "Nachweis: Unterschriftsprotokoll, letzte Seite"] : ["Unterschrift folgt elektronisch per Link"],
+    );
+    y = lineY + 18;
+  }
 
   // ── Anlage Hausordnung ──
   if (landlord.houseRules?.trim()) {
@@ -246,6 +309,62 @@ export function buildLodgingContractPdf(input: LodgingContractInput): ArrayBuffe
       if (line.startsWith("§")) heading(line, 10);
       else paragraph(line);
     }
+  }
+
+  // ── Unterschriftsprotokoll ──
+  if (signing?.tenant) {
+    const t = signing.tenant;
+    pdf.addPage();
+    y = M;
+    font("bold", 14);
+    ink(INK);
+    pdf.text("Unterschriftsprotokoll", M, y);
+    y += 6;
+    paragraph(
+      "Der Vertrag wurde elektronisch über einen persönlichen Link unterschrieben (einfache elektronische Signatur). " +
+        "Der Vertragsinhalt wurde beim Erzeugen des Links festgeschrieben. Die Prüfsumme belegt, dass der unterschriebene Inhalt diesem Stand entspricht.",
+      { gray: MUTED, size: 9 },
+    );
+    y += 3;
+    const rows: [string, string][] = [
+      ["Vertrag", `${CONTRACT_TITLE[stay.kind]} Nr. ${number}`],
+      [partyLabel(stay.kind), guestName],
+      ["Bereitgestellt", `${formatDateTime(signing.preparedAt)}${signing.preparedBy ? ` von ${signing.preparedBy}` : ""}`],
+      ["Link gültig bis", formatDateTime(t.expiresAt)],
+      ["Geöffnet", t.viewedAt ? formatDateTime(t.viewedAt) : "–"],
+      ["Unterschrieben", formatDateTime(t.signedAt)],
+      ["Name beim Unterschreiben", t.name],
+      ["Bestätigt", `„${t.consent}“`],
+      ["IP-Adresse", t.ip ?? "–"],
+      ["Gerät", t.userAgent ?? "–"],
+      ["Prüfsumme (SHA-256)", t.contentHash],
+    ];
+    const labelW2 = 50;
+    for (const [label, value] of rows) {
+      font("normal", 9.5);
+      const valueLines = lines(value, CONTENT_W - labelW2);
+      const h = Math.max(1, valueLines.length) * 4.4 + 2.2;
+      ensure(h);
+      pdf.setDrawColor(LINE, LINE, LINE);
+      pdf.setLineWidth(0.15);
+      pdf.line(M, y - 3.6, RIGHT, y - 3.6);
+      font("normal", 9);
+      ink(MUTED);
+      pdf.text(pdfSafe(label), M, y);
+      font("normal", 9.5);
+      ink(INK);
+      valueLines.forEach((l, i) => pdf.text(l, M + labelW2, y + i * 4.4));
+      y += h;
+    }
+    pdf.setDrawColor(LINE, LINE, LINE);
+    pdf.line(M, y - 3.6, RIGHT, y - 3.6);
+    ensure(30);
+    y += 4;
+    font("normal", 9);
+    ink(MUTED);
+    pdf.text("Unterschrift", M, y);
+    drawImage(t.image, M + labelW2, y + 20, 70, 22);
+    y += 24;
   }
 
   // ── Fußzeile auf jeder Seite ──

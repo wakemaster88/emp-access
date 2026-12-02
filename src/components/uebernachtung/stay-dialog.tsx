@@ -2,12 +2,11 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ExternalLink, FileText, Loader2, Save, Trash2 } from "lucide-react";
+import { Loader2, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmStep } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { IconChip } from "@/components/ui/icon-chip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -31,6 +30,7 @@ import {
   type StayKind,
   type StayRow,
 } from "@/lib/lodging-rules";
+import { ContractPanel } from "./contract-panel";
 import { DIALOG_FIELD, EuroField } from "./euro-field";
 
 interface Form {
@@ -306,7 +306,8 @@ export function StayDialog({
     }
   }
 
-  const contractUrl = current ? `/api/uebernachtung/stays/${current.id}/contract` : null;
+  // Ungespeicherte Änderungen: Ein Link würde den alten Stand einfrieren.
+  const dirty = current != null && JSON.stringify(form) !== JSON.stringify(formFromStay(current));
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -323,29 +324,9 @@ export function StayDialog({
         </DialogHeader>
 
         <div ref={topRef} className="space-y-5">
-          {justCreated && <Notice tone="success" compact title="Gespeichert. Der Mietvertrag ist bereit zum Drucken." />}
+          {justCreated && <Notice tone="success" compact title="Gespeichert. Der Mietvertrag ist bereit zum Drucken oder Unterschreiben per Link." />}
 
-          {contractUrl && (
-            <div className="glass-tile flex flex-wrap items-center gap-3 px-3 py-2.5">
-              <IconChip icon={FileText} tone="primary" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">Mietvertrag {current!.contractNumber}</p>
-                <p className="text-xs text-muted-foreground">PDF aus dem gespeicherten Stand</p>
-              </div>
-              <div className="flex gap-2 max-sm:w-full">
-                <Button asChild variant="outline" size="sm" className="max-sm:h-11 max-sm:flex-1">
-                  <a href={contractUrl} target="_blank" rel="noopener">
-                    <ExternalLink /> Öffnen
-                  </a>
-                </Button>
-                <Button asChild variant="outline" size="sm" className="max-sm:h-11 max-sm:flex-1">
-                  <a href={`${contractUrl}?download=1`}>
-                    <Download /> Herunterladen
-                  </a>
-                </Button>
-              </div>
-            </div>
-          )}
+          {current && <ContractPanel stay={current} dirty={dirty} onStay={setCurrent} />}
 
           {isNew && (
             <Segmented

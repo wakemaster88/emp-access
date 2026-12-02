@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { landlordSignatureSchema, type SignatureSummary } from "./lodging-signature";
 
 /**
  * Regeln für das Modul Übernachtung (Angebot › Übernachtung): Arten,
@@ -84,6 +85,8 @@ export interface StayRow {
   terms: string | null;
   notes: string | null;
   contractNumber: string;
+  /** Unterschriften per Link, neueste zuerst (src/lib/lodging-signature.ts). */
+  signatures?: SignatureSummary[];
 }
 
 // ─── Kalendertage ───────────────────────────────────────────────────────────
@@ -422,6 +425,7 @@ export const settingsSchema = z.object({
   shortContractText: optText(30_000),
   longContractText: optText(30_000),
   houseRules: optText(20_000),
+  landlordSignature: landlordSignatureSchema,
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jsonError, lodgingSession, parseId, roomConflictMessage, serializeStay, stayData } from "@/lib/lodging-server";
+import { jsonError, lodgingSession, parseId, roomConflictMessage, stayData } from "@/lib/lodging-server";
+import { loadStayWithSignatures } from "@/lib/lodging-signature-server";
 import { firstIssue, staySchema } from "@/lib/lodging-rules";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,15 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     const conflict = await roomConflictMessage(s.db, s.accountId, room, { id, ...d });
     if (conflict) return jsonError(conflict, 409);
   }
-  const stay = await s.db.lodgingStay.update({ where: { id }, data: stayData(d) });
-  return NextResponse.json({ stay: serializeStay(stay, room.name) });
+  await s.db.lodgingStay.update({ where: { id }, data: stayData(d) });
+  // Storniert: offene Links zum Unterschreiben gelten nicht mehr.
+  if (d.status === "CANCELLED") {
+    await s.db.lodgingSignature.updateMany({
+      where: { accountId: s.accountId, stayId: id, signedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+  return NextResponse.json({ stay: await loadStayWithSignatures(s.db, s.accountId, id) });
 }
 
 /** DELETE /api/uebernachtung/stays/[id] – endgültig löschen (Verwaltung). Sonst stornieren. */
@@ -42,6 +50,16 @@ export async function DELETE(_request: NextRequest, { params }: Ctx) {
   if (!id) return jsonError("Übernachtung nicht gefunden", 404);
   const stay = await s.db.lodgingStay.findFirst({ where: { id, accountId: s.accountId }, select: { id: true } });
   if (!stay) return jsonError("Übernachtung nicht gefunden", 404);
-  await s.db.lodgingStay.delete({ where: { id } });
+  // Unterschriebene Verträge bleiben aufbewahrt: dann nur stornieren.
+  const signed = await s.db.lodgingSignature.count({ where: { accountId: s.accountId, stayId: id, signedAt: { not: null } } });
+  if (signed > 0) {
+    return jsonError("Zu dieser Übernachtung gibt es einen unterschriebenen Vertrag. Setze sie stattdessen auf „Storniert“.", 409);
+  }
+  await s.db.lodgingSignature.deleteMany({ where: { accountId: s.accountId, stayId: id, signedAt: null } });
+  try {
+    await s.db.lodgingStay.delete({ where: { id } });
+  } catch {
+    return jsonError("Löschen ging nicht, gerade wurde ein Vertrag unterschrieben. Setze die Übernachtung auf „Storniert“.", 409);
+  }
   return NextResponse.json({ ok: true });
 }

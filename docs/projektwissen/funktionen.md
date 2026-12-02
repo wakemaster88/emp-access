@@ -41,6 +41,34 @@ Mietverträgen.“
   Stand mit Beispieldaten. Die Standardtexte sind Vorlagen und noch nicht
   rechtlich geprüft.
 - Bankverbindung steht nur in der Datenbank (Einstellungen), nie im Repo.
+- Unterschreiben per Link (02.12.2026, Aaron: „Mietvertrag per Link digital
+  unterschreiben lassen und als PDF ablegen“): In der Übernachtung *Link
+  erzeugen*; der Vertragsinhalt (Gast, Zimmer, Vermieter, Text, Hausordnung,
+  Unterschrift des Vermieters) wird dabei in `LodgingSignature.snapshot`
+  eingefroren, SHA-256 in `contentHash` (Migration
+  `20261202120000_lodging_signatures`). Link `/mietvertrag/<token>` gilt 14
+  Tage, teilen per Kopieren, Teilen, QR-Code oder *Per E-Mail* (Gmail aus
+  den E-Mail-Einstellungen, nur auf Tastendruck). Ein neuer Link ersetzt den
+  offenen (`revokedAt`), Stornieren zieht offene Links zurück.
+- Gast liest den Vertrag auf der Seite, bestätigt den Satz, unterschreibt mit
+  dem Finger. Der Server baut das PDF mit beiden Unterschriften und einer
+  letzten Seite *Unterschriftsprotokoll* (bereitgestellt von/am, geöffnet,
+  unterschrieben, Name, bestätigter Satz, IP, Gerät, Prüfsumme) und legt es
+  privat im Blob-Speicher ab (Präfix `lodging-contracts`), ohne privaten
+  Speicher als Bytes in `LodgingSignature.pdf`. Der Gast lädt es über seinen
+  Link bis 30 Tage nach der Unterschrift; das Team unter
+  `/api/uebernachtung/signatures/<id>/pdf`. Push „Mietvertrag unterschrieben“.
+- Ändert sich Übernachtung, Zimmer oder Text danach, zeigt die Übernachtung
+  „Seit dem Link/der Unterschrift geändert“ (Prüfsumme der aktuellen Daten ≠
+  `contentHash`). Eine Übernachtung mit unterschriebenem Vertrag lässt sich
+  nicht löschen, nur stornieren.
+- Unterschrift des Vermieters einmal unter *Einstellungen* zeichnen
+  (`LodgingSettings.landlordSignature`); ohne sie steht im PDF nur, wer den
+  Vertrag bereitgestellt hat.
+- Recht: Das ist eine einfache elektronische Signatur. Sie ersetzt keine
+  gesetzliche Schriftform; ein Dauervertrag mit fester Laufzeit über ein Jahr
+  gilt ohne Schriftform als unbefristet (§ 550 BGB). Gehört zur rechtlichen
+  Prüfung in `offene-punkte.md`.
 
 ## Audio am Check-in-Monitor steuern, Musik stumm (28.11.2026)
 

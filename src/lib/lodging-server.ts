@@ -189,12 +189,19 @@ export async function roomConflictMessage(
 
 // ─── Vertrag ────────────────────────────────────────────────────────────────
 
-export async function loadLandlord(db: TenantDb, accountId: number, kind: StayKind): Promise<ContractLandlord> {
+export interface LandlordContext {
+  byKind: Record<StayKind, ContractLandlord>;
+  /** Unterschrift des Vermieters (PNG-Data-URL) für Verträge per Link. */
+  signature: string | null;
+}
+
+/** Vermieterangaben für beide Vertragsarten mit einer Abfrage. */
+export async function loadLandlords(db: TenantDb, accountId: number): Promise<LandlordContext> {
   const [settings, account] = await Promise.all([
     db.lodgingSettings.findFirst({ where: { accountId } }),
     db.account.findFirst({ where: { id: accountId }, select: { name: true } }),
   ]);
-  return {
+  const base = (kind: StayKind): ContractLandlord => ({
     name: settings?.landlordName?.trim() || account?.name || "Vermieter",
     address: settings?.landlordAddress ?? null,
     representative: settings?.landlordRepresentative ?? null,
@@ -204,7 +211,12 @@ export async function loadLandlord(db: TenantDb, accountId: number, kind: StayKi
     checkOutTime: settings?.checkOutTime ?? null,
     contractText: (kind === "SHORT" ? settings?.shortContractText : settings?.longContractText) ?? null,
     houseRules: settings?.houseRules ?? null,
-  };
+  });
+  return { byKind: { SHORT: base("SHORT"), LONG: base("LONG") }, signature: settings?.landlordSignature ?? null };
+}
+
+export async function loadLandlord(db: TenantDb, accountId: number, kind: StayKind): Promise<ContractLandlord> {
+  return (await loadLandlords(db, accountId)).byKind[kind];
 }
 
 export function contractRoom(room: DbRoom): ContractRoom {

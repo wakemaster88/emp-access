@@ -40,6 +40,7 @@ export default async function UebernachtungEinstellungenPage() {
             shortContractText: settings?.shortContractText ?? null,
             longContractText: settings?.longContractText ?? null,
             houseRules: settings?.houseRules ?? null,
+            landlordSignature: settings?.landlordSignature ?? null,
           }}
         />
       </div>

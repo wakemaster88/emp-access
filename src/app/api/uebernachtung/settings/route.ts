@@ -12,7 +12,7 @@ function unlessDefault(text: string | null, fallback: string): string | null {
   return norm(text) === norm(fallback) ? null : text;
 }
 
-/** PUT /api/uebernachtung/settings – Vermieter, Zeiten, Vertragstexte, Hausordnung. */
+/** PUT /api/uebernachtung/settings – Vermieter, Unterschrift, Zeiten, Vertragstexte, Hausordnung. */
 export async function PUT(request: NextRequest) {
   const s = await lodgingSession({ requireAdmin: true });
   if ("error" in s) return s.error;
@@ -23,6 +23,8 @@ export async function PUT(request: NextRequest) {
     // Standardtexte bleiben leer, damit spätere Verbesserungen am Standard ankommen.
     shortContractText: unlessDefault(parsed.data.shortContractText, DEFAULT_SHORT_CONTRACT_TEXT),
     longContractText: unlessDefault(parsed.data.longContractText, DEFAULT_LONG_CONTRACT_TEXT),
+    // Fehlt das Feld, bleibt die gespeicherte Unterschrift; null entfernt sie.
+    landlordSignature: parsed.data.landlordSignature,
     updatedBy: s.userName,
   };
   const existing = await s.db.lodgingSettings.findFirst({ where: { accountId: s.accountId }, select: { id: true } });

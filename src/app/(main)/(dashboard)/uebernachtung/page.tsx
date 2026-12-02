@@ -8,7 +8,8 @@ import { UebernachtungTabs } from "@/components/uebernachtung/uebernachtung-tabs
 import { isTenantAdminRole } from "@/lib/api-auth";
 import { safeAuth } from "@/lib/auth";
 import { berlinYmd } from "@/lib/berlin-day";
-import { serializeRoom, serializeStay } from "@/lib/lodging-server";
+import { loadLandlords, serializeRoom, serializeStay } from "@/lib/lodging-server";
+import { signatureSelect, withSignatures } from "@/lib/lodging-signature-server";
 import { occupiesNight, stayPhase } from "@/lib/lodging-rules";
 import { tenantClient } from "@/lib/prisma";
 
@@ -35,13 +36,19 @@ export default async function UebernachtungPage() {
     }),
     db.lodgingStay.findMany({
       where: { accountId },
-      include: { room: { select: { name: true } } },
+      include: { room: true, signatures: { select: signatureSelect } },
       orderBy: { startDate: "desc" },
       take: 1000,
     }),
   ]);
   const rooms = roomsRaw.map(({ _count, ...r }) => serializeRoom(r, _count.stays));
-  const stays = staysRaw.map(({ room, ...s }) => serializeStay(s, room.name));
+  // Vermieterangaben nur laden, wenn es Unterschriften gibt (für „seit dem Link geändert“).
+  const landlords = staysRaw.some((s) => s.signatures.length > 0) ? await loadLandlords(db, accountId) : null;
+  const now = new Date();
+  const stays = staysRaw.map(({ room, signatures, ...s }) => {
+    const row = serializeStay(s, room.name);
+    return landlords ? withSignatures(row, room, landlords, signatures, now) : row;
+  });
 
   const confirmed = stays.filter((s) => s.status === "CONFIRMED");
   const activeRooms = rooms.filter((r) => r.active).length;
