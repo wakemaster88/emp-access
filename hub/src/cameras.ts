@@ -112,6 +112,8 @@ import {
   START_MAX_AGE_MS,
   UnconfirmedStarts,
   aiAlarmState,
+  cameraDownEndMs,
+  cameraDownLong,
   clockDriftKey,
   configRefreshPlan,
   endHoldFor,
@@ -338,6 +340,12 @@ const EVENT_END_HOLD_MS = Number(process.env.HUB_EVENT_END_HOLD_MS || 6_000);
 /** Reine Bewegung (ohne KI) laeuft laenger nach, siehe endHoldFor(). */
 const MOTION_END_HOLD_MS = Number(process.env.HUB_MOTION_END_HOLD_MS || 60_000);
 const eventEndHold = (type: string) => endHoldFor(type, EVENT_END_HOLD_MS, MOTION_END_HOLD_MS);
+/**
+ * Ab dieser Zeit ohne Antwort gilt eine Kamera als ausgefallen
+ * (cameraDownLong in camera-poll-rules.ts): Ihre laufenden Ereignisse enden,
+ * und der Waechter fuehrt sie nicht mehr als bewacht.
+ */
+const CAMERA_DOWN_END_MS = cameraDownEndMs(process.env.HUB_CAMERA_DOWN_END_MS);
 /**
  * Personen: erstes Bild sofort, dann weitere Versuche im Abstand von
  * PERSON_SNAP_RETRY_MS, solange die Kamera die Person meldet (Gesicht oft
@@ -2784,6 +2792,19 @@ export function markCameraConfigStale() {
   configLoadedAt = 0;
 }
 
+/**
+ * Kameras, die seit CAMERA_DOWN_END_MS nicht antworten. Der Waechter fuehrt
+ * sie nicht als bewacht (sentinel-cover-rules.ts): Was er nicht sieht, kann er
+ * nicht bewerten.
+ */
+export function camerasDownLong(now = Date.now()): Set<number> {
+  const out = new Set<number>();
+  for (const cam of cameras.values()) {
+    if (cameraDownLong(cam.downSince, now, CAMERA_DOWN_END_MS)) out.add(cam.config.id);
+  }
+  return out;
+}
+
 /** Kamera-Lage fuer das lokale Dashboard (ohne Zugangsdaten). */
 export function listCameraStatus(): CameraStatus[] {
   return [...cameras.values()]
@@ -3962,6 +3983,34 @@ async function pollOne(cam: CameraRuntime): Promise<void> {
     if (!cam.unreachableLogged) {
       log(`Kamera ${cam.config.name}: ${msg}`);
       cam.unreachableLogged = true;
+    }
+    // Ausgefallen, nicht nur ein Abruf verpasst: Was an der Kamera noch als
+    // laufend gilt, endet mit der letzten aktiven Messung. Sonst bliebe das
+    // Ereignis in der Cloud und fuer den Waechter offen, bis sie wieder
+    // antwortet. Meldet sie danach weiter Alarm, beginnt ein neues Ereignis.
+    if (cameraDownLong(cam.downSince, Date.now(), CAMERA_DOWN_END_MS)) {
+      const ended = endAll(cam.debounce);
+      for (const ev of ended) {
+        if (ev.type === "PERSON") {
+          void motion
+            .onPersonEnd(cam.config.id)
+            .catch((e) => log(`Kamera ${cam.config.name}: Folgen beenden: ${e instanceof Error ? e.message : e}`));
+        }
+        const at = new Date(ev.at).toISOString();
+        events.push({ cameraId: cam.config.id, type: ev.type, phase: "end", at });
+        recordHubEvent({
+          kind: "camera",
+          severity: "info",
+          where: cam.config.name,
+          title: `${ev.type} beendet`,
+          detail: "Kamera nicht erreichbar",
+        });
+      }
+      if (ended.length > 0) {
+        improveCount("camera", "event_end_down", ended.length);
+        log(`Kamera ${cam.config.name}: nicht erreichbar – ${ended.length} laufende(s) Ereignis(se) beendet`);
+      }
+      cam.states = {};
     }
     void tryRelocateCamera(cam);
   }

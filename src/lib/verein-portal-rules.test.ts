@@ -9,6 +9,7 @@ import {
   monthBounds,
   parseEuroToCents,
   portalLimitError,
+  portalOpenable,
   portalSlotStates,
 } from "./verein-portal-rules";
 
@@ -140,4 +141,13 @@ test("portalLimitError: Inklusivmiete mit Grenze 0 und Einzahl", () => {
   assert.doesNotMatch(zero, /0-mal/);
   const one = portalLimitError({ maxOpenBookings: null, maxInclusivePerMonth: 1 }, { openBookings: 0, inclusiveInMonth: 1 }, { date: "2026-12-05", inclusive: true }) ?? "";
   assert.match(one, /schon einmal gebucht \(höchstens 1\)/);
+});
+
+test("Portal bietet nur Geraete an, die oeffnen koennen: kein Sensor, keine fremden Typen", () => {
+  assert.equal(portalOpenable({ type: "LOQED_SMARTLOCK", category: null }), true);
+  assert.equal(portalOpenable({ type: "SHELLY", category: "TUER" }), true);
+  assert.equal(portalOpenable({ type: "SHELLY", category: null }), true, "ohne Kategorie wie bisher");
+  assert.equal(portalOpenable({ type: "SHELLY", category: "SENSOR" }), false, "Tuerkontakt oeffnet nichts");
+  assert.equal(portalOpenable({ type: "HUE_LIGHT", category: null }), false);
+  assert.equal(portalOpenable({ type: "GARDENA_VALVE", category: "SENSOR" }), false);
 });

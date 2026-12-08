@@ -71,7 +71,7 @@
  */
 import { log } from "../config.js";
 import { currentEventSeq, hubEventsSince, recordHubEvent, type HubEvent } from "../state.js";
-import { captureSnapshot, cameraFollowing, findCameraByRef, getCameraCaps, listCameraConfigs, personCloseUp } from "../cameras.js";
+import { captureSnapshot, cameraFollowing, camerasDownLong, findCameraByRef, getCameraCaps, listCameraConfigs, personCloseUp } from "../cameras.js";
 import { captureDoorbirdSnapshot, isDoorbird } from "../doorbird.js";
 import { roomsPayload, roomsSyncedAt } from "../rooms.js";
 import { improve, improveCount } from "../improve-log.js";
@@ -79,7 +79,7 @@ import { LLM, VISION, VISION_NUM_CTX, VisionCutOffError, askVisionTimed, ensureV
 import { alarmDeliveryTrouble, sendAlarm, sendAlarmImage } from "./dispatch.js";
 import { beginWork, endWork, recordActivity } from "./activity.js";
 import type { TgButton } from "./telegram.js";
-import { berlinHour } from "./quiet.js";
+import { berlinHour, inQuietHours } from "./quiet.js";
 import { alarmButtonRow, alarmHead, alarmLevel } from "./alarm-rules.js";
 import { modeAlways, readSentinelMode, sentinelClosed, sentinelModeLines, type SentinelMode } from "./sentinel-mode-rules.js";
 import {
@@ -87,9 +87,10 @@ import {
   cameraDuty,
   cloudQuietOn,
   coverageLine,
+  coverageLogDue,
   coverageReport,
-  coverageShrank,
   coveredCameras,
+  earlyReportDue,
   inspectionsInLastHour,
   vouchFor,
   type CameraDuty,
@@ -106,6 +107,7 @@ import {
   SECOND_LOOK_DELAYS_MS,
   VEHICLE_BACKLOG_MAX,
   afterCalm,
+  alarmView,
   appendBacklog,
   decidePerson,
   dueTallies,
@@ -563,7 +565,13 @@ async function inspectCam(cam: NonNullable<ReturnType<typeof findCameraByRef>>, 
     alarmBasis = decision.basis;
     alarmAction = look?.handlung ?? null;
     faceList = face?.list ?? null;
-    if (look?.was) verdict = { ...verdict, was: look.was };
+    // Nahaufnahme ohne Person: Text und Bild der Uebersicht gehen hinaus (alarmView).
+    const view = alarmView(verdict.was, look);
+    verdict = { ...verdict, was: view.was };
+    if (!view.closeUp) {
+      close = null;
+      improveCount("camera", "sentinel_alarm_uebersicht");
+    }
     // Gemeldete Personen 20 Minuten merken: dieselbe Person an der naechsten
     // Kamera loest keinen neuen Alarm aus (ausser bei einer Handlung, die
     // decidePerson ohne Freigabe als Alarm wertet).
@@ -734,6 +742,8 @@ function noteModes(): void {
 
 /** Bewachte Kameras beim letzten Takt (sentinel-cover-rules.ts); null = noch kein Takt. */
 let coverage: Coverage | null = null;
+/** Zeit der letzten Log-Zeile zur Liste (coverageLogDue); null = noch keine. */
+let coverageLoggedAt: number | null = null;
 let coverageShrinkListener: (() => void) | null = null;
 
 /** Grund, aus dem keine Kamera mehr in die Liste fuer die Cloud kommt (Neustart steht an); null = keiner. */
@@ -784,10 +794,14 @@ function guardCameras(now: number): GuardCamera[] {
 
 /**
  * Liste der bewachten Kameras fuer diesen Takt festhalten (coveredCameras).
- * Jede Aenderung steht im Log; faellt eine Kamera weg, erfaehrt es die Cloud
- * mit dem naechsten Lebenszeichen sofort.
+ * Kameras, die laenger nicht antworten, stehen nicht darin. Mit
+ * HUB_SENTINEL_CLOUD_QUIET an steht jede Aenderung im Log, und faellt eine
+ * Kamera weg, erfaehrt es die Cloud mit dem naechsten Lebenszeichen sofort.
+ * Ist der Schalter aus, wirkt die Liste nicht: Dann zaehlt der Hub die
+ * Wechsel und schreibt hoechstens alle zehn Minuten eine Zeile.
  */
 function noteCoverage(now: number, hour: number, cams: readonly GuardCamera[]): void {
+  const down = camerasDownLong(now);
   const next = coveredCameras({
     enabled: SENTINEL.enabled,
     paired: (deps?.chatIds().length ?? 0) > 0,
@@ -799,18 +813,21 @@ function noteCoverage(now: number, hour: number, cams: readonly GuardCamera[]): 
     always: MODE === "always",
     hour,
     nightWindow: NIGHT,
-    cams: cams.map((c) => ({ id: c.id, mode: c.mode, roomClosed: c.rooms.closed, duty: dutyOf(c.id, now) })),
+    cams: cams.map((c) => ({ id: c.id, mode: c.mode, roomClosed: c.rooms.closed, duty: dutyOf(c.id, now), down: down.has(c.id) })),
   });
   const prev = coverage?.cameras ?? null;
-  const line = coverageLine(
-    prev,
-    next,
-    new Map(cams.map((c) => [c.id, c.name])),
-    cloudQuietOn(process.env.HUB_SENTINEL_CLOUD_QUIET),
-  );
-  if (line) log(line);
+  const quietOn = cloudQuietOn(process.env.HUB_SENTINEL_CLOUD_QUIET);
+  const line = coverageLine(prev, next, new Map(cams.map((c) => [c.id, c.name])), quietOn);
+  if (line) {
+    improveCount("camera", "sentinel_cover_change");
+    if (inQuietHours(NIGHT, hour)) improveCount("camera", "sentinel_cover_change_nachts");
+    if (coverageLogDue({ quietOn, prev, next: next.cameras, lastLogAt: coverageLoggedAt, now })) {
+      log(line);
+      coverageLoggedAt = now;
+    }
+  }
   coverage = { at: now, cameras: next.cameras };
-  if (prev && coverageShrank(prev, next.cameras)) coverageShrinkListener?.();
+  if (earlyReportDue(quietOn, prev, next.cameras)) coverageShrinkListener?.();
 }
 
 /** Bewachungs-Zustand je Kamera beim letzten Takt; null = noch nicht geloggt. */
