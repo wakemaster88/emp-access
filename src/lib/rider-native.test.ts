@@ -189,7 +189,7 @@ const CHALLENGES: RiderChallenge[] = [
     },
   },
   {
-    id: 7, name: "10 Besuchstage im Advent", description: null, kind: "TASK", metric: "VISIT_DAYS", condition: "", phase: "upcoming",
+    id: 7, name: "10 Besuchstage im Advent", description: null, kind: "TASK", metric: "VISIT_DAYS", condition: "10 Besuchstage vom 10. bis 24.12.", phase: "upcoming",
     startDate: day("2026-12-10"), endDate: day("2026-12-24"), endTime: null, voucherLabel: null, skillLabel: "Außendusche · 5×",
     value: 0, threshold: 10, topCount: null, won: false, rank: null, participants: 0, top: [], voting: null,
   },

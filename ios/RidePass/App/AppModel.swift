@@ -59,6 +59,12 @@ final class AppModel {
     func start() async {
         guard !started else { return }
         started = true
+        #if DEBUG
+        if DemoMode.isOn {
+            await startDemo()
+            return
+        }
+        #endif
         guard let stored = SessionStore.load() else {
             phase = .signedOut
             return
@@ -75,9 +81,55 @@ final class AppModel {
         }
     }
 
+    #if DEBUG
+    /// Vorschau mit den Vertragsdateien statt des Servers, siehe `DemoMode`.
+    /// Im Schlüsselbund und im Vorrat der Startseite landet dabei nichts.
+    private func startDemo() async {
+        switch DemoMode.screen {
+        case "welcome":
+            phase = .signedOut
+        case "access-setup", "access-login":
+            await openToken("vorschau")
+        case "choose-persons", "choose-abos":
+            try? await open(.mail(key: "vorschau"))
+            if phase == .loading { phase = .signedOut }
+        default:
+            guard let data = DemoMode.file(DemoMode.home), let fresh = try? api.decode(Home.self, from: data) else {
+                notice = "Die Vertragsdatei der Vorschau fehlt."
+                phase = .signedOut
+                return
+            }
+            session = StoredSession(token: fresh.token, cookie: "vorschau")
+            viewToken = fresh.token
+            api.cookie = "vorschau"
+            home = fresh
+            homeLoadedAt = Date()
+            phase = .signedIn
+            switch DemoMode.screen {
+            case "awards": tab = .awards
+            case "award":
+                if let id = DemoMode.id ?? fresh.awards.first(where: { $0.unlocked })?.id { show(.award(id), in: .awards) }
+            case "challenges": tab = .challenges
+            case "vouchers": tab = .vouchers
+            case "voucher":
+                if let id = DemoMode.id ?? fresh.vouchers.first?.id { show(.voucher(id), in: .vouchers) }
+            case "profile": tab = .profile
+            case "times": show(.times, in: .start)
+            case "recap": show(.recap, in: .start)
+            case "unlock": unlockQueue = fresh.unlocks
+            default: break
+            }
+        }
+    }
+    #endif
+
     // MARK: Daten
 
     func refreshHome(force: Bool = false) async {
+        #if DEBUG
+        // Die Vorschau zeigt feste Daten; neu laden würde nur die Freischalt-Momente wiederholen.
+        if DemoMode.isOn { return }
+        #endif
         guard phase == .signedIn, let token = currentToken, !isLoadingHome else { return }
         if !force, let at = homeLoadedAt, Date().timeIntervalSince(at) < 20 { return }
         isLoadingHome = true

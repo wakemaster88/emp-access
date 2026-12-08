@@ -102,6 +102,9 @@ struct Screen<Content: View>: View {
                 .padding(.bottom, 28)
                 .environment(\.scrollProxy, proxy)
             }
+            #if DEBUG
+            .defaultScrollAnchor(DemoMode.scrollAnchor)
+            #endif
         }
         .background(palette.bg.ignoresSafeArea())
         .overlay(alignment: .top) {

@@ -97,6 +97,9 @@ final class APIClient {
     }
 
     private func perform(_ req: URLRequest) async throws -> Data {
+        #if DEBUG
+        if DemoMode.isOn { return try DemoMode.respond(to: req) }
+        #endif
         let data: Data
         let response: URLResponse
         do {

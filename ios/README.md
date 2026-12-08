@@ -33,6 +33,7 @@ keine Geheimnisse im Projekt: Die Anmeldung liegt im Schlüsselbund des Geräts.
 | `RidePass/Features` | Anmelden, Start, Awards, Challenges, Gutscheine, Profil, Öffnungszeiten, Rückblick, Abos |
 | `Tests/fixtures` | Beispiel-Antworten der Schnittstelle (schreibt der Server-Test) |
 | `Tests/DecodeFixtures` | prüft im Build, dass die Modelle diese Antworten lesen |
+| `Tests/screenshots.sh` | fotografiert jede Seite im Simulator (Vorschau, siehe unten) |
 
 Xcode nimmt neue Dateien im Ordner `RidePass/` von selbst ins Projekt auf
 (synchronisierter Ordner), die Projektdatei muss dafür nicht angefasst werden.
@@ -47,6 +48,32 @@ Der Vertrag steht in `Tests/fixtures`: `npm test` vergleicht die Ausgabe des
 Servers mit diesen Dateien (`UPDATE_NATIVE_FIXTURES=1 npm test` schreibt sie
 neu), der Workflow `ios.yml` liest sie mit den Swift-Modellen ein. Felder
 kommen nur dazu; was die App schon liest, bleibt.
+
+## Vorschau ohne Server und Bilder der Seiten
+
+Im Debug-Build kann die App statt des Servers die Vertragsdateien zeigen
+(`App/DemoMode.swift`). So sieht man jede Seite ohne Anmeldung und ohne
+Kundendaten; Speichern, Abstimmen und Hochladen gibt es in der Vorschau nicht.
+
+Start über Startargumente (in Xcode: Schema › „Run“ › „Arguments“, oder
+`xcrun simctl launch booted com.tuttenbrocksee.ridepass …`):
+
+| Argument | Bedeutung |
+| --- | --- |
+| `-RidePassDemo <Ordner>` | schaltet die Vorschau ein; Ordner mit den Dateien aus `Tests/fixtures` |
+| `-RidePassDemoScreen <Seite>` | `start`, `awards`, `award`, `challenges`, `vouchers`, `voucher`, `profile`, `times`, `recap`, `unlock`, `welcome`, `access-setup`, `access-login`, `choose-persons`, `choose-abos` |
+| `-RidePassDemoHome <Datei>` | `home` (Ride Pass), `home-beach` (Beach Pass), `home-guest` (Tagesgast) |
+| `-RidePassDemoId <Nummer>` | Award oder Gutschein für `award` und `voucher` |
+| `-RidePassDemoScroll <0–1>` | Anfangsposition der Seite, 0 oben, 1 unten |
+
+`Tests/screenshots.sh <RidePass.app> <Zielordner>` startet die gebaute App im
+Simulator und fotografiert so jede Seite. Der Workflow `ios.yml` macht das
+in jedem Pull Request und legt die Bilder als Artefakt „ios-seiten“ am Lauf
+ab (GitHub › Actions › iOS › Lauf › unten „Artifacts“). Stürzt die App beim
+Start ab, scheitert der Lauf. Die Bilder stehen zusätzlich klein im Protokoll
+des Laufs; `Tests/screenshots-aus-protokoll.py` liest sie dort heraus, wenn
+sich das Artefakt nicht laden lässt. Der Simulator braucht auf dem Runner
+rund neun Minuten zum Hochfahren, der Schritt dauert insgesamt etwa 14.
 
 ## Noch offen: braucht das Apple-Entwicklerkonto
 
