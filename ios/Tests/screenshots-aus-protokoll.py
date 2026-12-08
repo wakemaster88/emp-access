@@ -17,7 +17,8 @@ os.makedirs(target, exist_ok=True)
 stamp = re.compile(r"^\d{4}-\d{2}-\d{2}T[\d:.]+Z ")
 name, chunks, count = None, [], 0
 for raw in sys.stdin:
-    line = stamp.sub("", raw.rstrip("\n"))
+    # GitHub setzt mitten im Protokoll Byte-Order-Marken vor einzelne Zeilen.
+    line = stamp.sub("", raw.replace("\ufeff", "").rstrip("\r\n"))
     begin = re.fullmatch(r"-----BILD ([\w-]+)-----", line)
     if begin:
         name, chunks = begin.group(1), []

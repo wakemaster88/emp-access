@@ -12,9 +12,6 @@ struct TimesView: View {
 
     var body: some View {
         Screen(refresh: { await load() }) {
-            Text("Öffnungszeiten")
-                .displayStyle(40, heavy: true)
-                .foregroundStyle(palette.text)
             if let times {
                 content(times)
             } else {

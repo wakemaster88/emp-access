@@ -68,11 +68,12 @@ Start über Startargumente (in Xcode: Schema › „Run“ › „Arguments“, 
 
 `Tests/screenshots.sh <RidePass.app> <Zielordner>` startet die gebaute App im
 Simulator und fotografiert so jede Seite. Der Workflow `ios.yml` macht das
-nach jedem Build und legt die Bilder als Artefakt „ios-seiten“ am Lauf ab
-(GitHub › Actions › iOS › Lauf › unten „Artifacts“). Stürzt die App beim
-Start ab, scheitert der Lauf. In Pull Requests stehen die Bilder zusätzlich
-klein im Protokoll des Laufs; `Tests/screenshots-aus-protokoll.py` liest sie
-dort heraus, wenn sich das Artefakt nicht laden lässt.
+in jedem Pull Request und legt die Bilder als Artefakt „ios-seiten“ am Lauf
+ab (GitHub › Actions › iOS › Lauf › unten „Artifacts“). Stürzt die App beim
+Start ab, scheitert der Lauf. Die Bilder stehen zusätzlich klein im Protokoll
+des Laufs; `Tests/screenshots-aus-protokoll.py` liest sie dort heraus, wenn
+sich das Artefakt nicht laden lässt. Der Simulator braucht auf dem Runner
+rund neun Minuten zum Hochfahren, der Schritt dauert insgesamt etwa 14.
 
 ## Noch offen: braucht das Apple-Entwicklerkonto
 
