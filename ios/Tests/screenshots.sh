@@ -7,13 +7,17 @@
 #
 # Die App muss für den Simulator gebaut sein (Debug). Bricht ab, wenn die App
 # beim Start abstürzt.
+#
+# Mit PROTOKOLL=1 stehen die Bilder zusätzlich klein (Base64) in der Ausgabe.
+# So lassen sie sich aus dem Protokoll eines GitHub-Laufs lesen, wenn sich das
+# Artefakt nicht laden lässt: ios/Tests/screenshots-aus-protokoll.py.
 set -euo pipefail
 
 APP="${1:?Pfad zur gebauten RidePass.app fehlt}"
 OUT="${2:?Zielordner fehlt}"
 FIXTURES="$(cd "$(dirname "$0")/fixtures" && pwd)"
 BUNDLE="com.tuttenbrocksee.ridepass"
-WAIT="${WAIT:-4}"
+WAIT="${WAIT:-3}"
 
 mkdir -p "$OUT"
 
@@ -63,10 +67,10 @@ count=0
 shot() {
   local name="$1"
   shift
-  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-  local started pid
-  started="$(xcrun simctl launch "$UDID" "$BUNDLE" -RidePassDemo "$DEMO" "$@")"
+  local started pid begin=$SECONDS
+  started="$(xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -RidePassDemo "$DEMO" "$@")"
   pid="${started##*: }"
+  local launched=$((SECONDS - begin))
   sleep "$WAIT"
   if ! kill -0 "$pid" 2>/dev/null; then
     echo "Die App ist bei „$name“ abgestürzt." >&2
@@ -77,6 +81,7 @@ shot() {
   fi
   xcrun simctl io "$UDID" screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
   count=$((count + 1))
+  echo "$name: Start ${launched} s, gesamt $((SECONDS - begin)) s"
 }
 
 # pages <Name> <Anzahl> [Startargumente …]: eine lange Seite in mehreren Bildern von oben nach unten.
@@ -86,7 +91,7 @@ pages() {
   local i
   for ((i = 0; i < steps; i++)); do
     local at="0"
-    if ((steps > 1)); then at="$(python3 -c "print(round($i / ($steps - 1), 3))")"; fi
+    if ((steps > 1)); then at="$(awk "BEGIN { printf \"%.3f\", $i / ($steps - 1) }")"; fi
     shot "$name-$((i + 1))" "$@" -RidePassDemoScroll "$at"
   done
 }
@@ -119,3 +124,15 @@ for png in "$OUT"/*.png; do
 done
 
 echo "$count Bilder in $OUT"
+
+if [ "${PROTOKOLL:-}" = "1" ]; then
+  small="$(mktemp -d)"
+  for jpg in "$OUT"/*.jpg; do
+    name="$(basename "$jpg" .jpg)"
+    sips -s format jpeg -s formatOptions 60 -Z 900 "$jpg" --out "$small/$name.jpg" >/dev/null
+    echo "-----BILD $name-----"
+    base64 -i "$small/$name.jpg" | fold -w 160
+    echo "-----ENDE $name-----"
+  done
+  rm -rf "$small"
+fi

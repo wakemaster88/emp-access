@@ -58,7 +58,11 @@ jobs:
       # Die gebaute App im Simulator starten und jede Seite fotografieren. Die
       # App zeigt dabei die Vertragsdateien statt des Servers (Vorschau-Modus,
       # siehe ios/README.md); der Schritt scheitert, wenn sie beim Start abstürzt.
+      # In Pull Requests stehen die Bilder zusätzlich klein im Protokoll, damit
+      # man sie auch dort lesen kann, wo sich Artefakte nicht laden lassen.
       - name: Seiten im Simulator fotografieren
+        env:
+          PROTOKOLL: ${{ github.event_name == 'pull_request' && '1' || '0' }}
         run: ios/Tests/screenshots.sh "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/RidePass.app" "$RUNNER_TEMP/seiten"
       - name: Bilder der Seiten ablegen
         if: always()
