@@ -21,5 +21,6 @@ export async function POST(request: NextRequest) {
       { status: 401 },
     );
   }
-  return setRiderCookie(NextResponse.json({ url: riderAppPath(profile.token) }), profile);
+  // `token` für die native App, die keiner Adresse folgt.
+  return setRiderCookie(NextResponse.json({ url: riderAppPath(profile.token), token: profile.token }), profile);
 }

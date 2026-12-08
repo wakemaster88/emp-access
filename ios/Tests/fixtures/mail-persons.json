@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "state": "choose",
+  "kind": "persons",
+  "title": "Dein Konto",
+  "text": "Zu mara@example.com gehören diese Personen. Wähle dich aus. Die anderen siehst und verwaltest du danach in der App als Familie.",
+  "persons": [
+    {
+      "id": 5,
+      "name": "Mara Muster",
+      "detail": "Ride Abo · 36 Jahre"
+    },
+    {
+      "id": 6,
+      "name": "Jonas Muster",
+      "detail": "kein laufendes Abo · 10 Jahre"
+    }
+  ],
+  "guess": 5,
+  "noneLabel": "Ich fahre selbst nicht",
+  "noneDetail": "Ich buche nur für meine Familie.",
+  "abos": [],
+  "hint": null
+}

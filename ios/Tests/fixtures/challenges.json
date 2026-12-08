@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "challenges": [
+    {
+      "id": 4,
+      "name": "Dezember-Starts",
+      "description": "Wer fährt im Dezember am meisten?",
+      "kind": "TOP_X",
+      "phase": "running",
+      "won": false,
+      "pill": {
+        "text": "noch 24 Tage",
+        "tone": "open"
+      },
+      "timeText": "noch 24 Tage",
+      "ruleText": "Die besten 3 nach Starts gewinnen",
+      "standText": "Platz 2 von 17 · 41 Starts",
+      "prize": {
+        "label": "Gewinn",
+        "voucher": "Tageskarte",
+        "skill": null
+      },
+      "task": null,
+      "ranking": {
+        "text": "Du bist auf Platz 2 · 41 Starts",
+        "participantsText": "17 Fahrer dabei",
+        "rows": [
+          {
+            "rank": 1,
+            "name": "Anonym",
+            "value": 59,
+            "me": false
+          },
+          {
+            "rank": 2,
+            "name": "Du",
+            "value": 41,
+            "me": true
+          },
+          {
+            "rank": 3,
+            "name": "Lenny",
+            "value": 38,
+            "me": false
+          }
+        ]
+      },
+      "voting": null
+    },
+    {
+      "id": 5,
+      "name": "Nikolaus-Foto",
+      "description": "Zeig dein bestes Foto mit Mütze.",
+      "kind": "PHOTO",
+      "phase": "running",
+      "won": false,
+      "pill": {
+        "text": "noch 6 Tage",
+        "tone": "open"
+      },
+      "timeText": "noch 6 Tage",
+      "ruleText": "Foto-Challenge: das Foto mit den meisten Stimmen gewinnt",
+      "standText": "Dein Foto ist dabei",
+      "prize": {
+        "label": "Gewinn",
+        "voucher": "Hoodie",
+        "skill": null
+      },
+      "task": null,
+      "ranking": null,
+      "voting": {
+        "running": true,
+        "ended": false,
+        "totalVotes": 5,
+        "myVoted": true,
+        "showResults": false,
+        "myEntry": {
+          "id": 31,
+          "hidden": false
+        },
+        "entries": [
+          {
+            "id": 31,
+            "name": "Du",
+            "mine": true,
+            "votes": null,
+            "rank": null,
+            "winner": false,
+            "voted": false,
+            "hidden": false,
+            "photo": "/api/rider/challenge-photo/31",
+            "thumb": "/api/rider/challenge-photo/31?klein"
+          },
+          {
+            "id": 32,
+            "name": "Anonym",
+            "mine": false,
+            "votes": null,
+            "rank": null,
+            "winner": false,
+            "voted": true,
+            "hidden": false,
+            "photo": "/api/rider/challenge-photo/32",
+            "thumb": "/api/rider/challenge-photo/32?klein"
+          }
+        ],
+        "options": []
+      }
+    },
+    {
+      "id": 6,
+      "name": "Welche Musik im Frühjahr?",
+      "description": null,
+      "kind": "POLL",
+      "phase": "ended",
+      "won": false,
+      "pill": {
+        "text": "beendet 30.11.",
+        "tone": "off"
+      },
+      "timeText": "beendet 30.11.",
+      "ruleText": "Abstimmung: eine Stimme pro Person",
+      "standText": "Du hast abgestimmt",
+      "prize": null,
+      "task": null,
+      "ranking": null,
+      "voting": {
+        "running": false,
+        "ended": true,
+        "totalVotes": 20,
+        "myVoted": true,
+        "showResults": true,
+        "myEntry": null,
+        "entries": [],
+        "options": [
+          {
+            "id": 1,
+            "label": "Indie",
+            "votes": 12,
+            "percent": 60,
+            "voted": true
+          },
+          {
+            "id": 2,
+            "label": "House",
+            "votes": 8,
+            "percent": 40,
+            "voted": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "name": "10 Besuchstage im Advent",
+      "description": null,
+      "kind": "TASK",
+      "phase": "upcoming",
+      "won": false,
+      "pill": {
+        "text": "startet 10.12.",
+        "tone": "off"
+      },
+      "timeText": "startet 10.12.",
+      "ruleText": "Aufgabe: ",
+      "standText": "0 von 10 Besuchstage",
+      "prize": {
+        "label": "Gewinn",
+        "voucher": null,
+        "skill": "Skill: Außendusche · 5×"
+      },
+      "task": null,
+      "ranking": null,
+      "voting": null
+    }
+  ],
+  "canVote": true,
+  "canUpload": true,
+  "noVoteText": "Abstimmen kann, wer ein Abo oder Ticket hat.",
+  "emptyText": "Gerade läuft keine Challenge. Schau bald wieder vorbei.",
+  "anonymousHint": null
+}

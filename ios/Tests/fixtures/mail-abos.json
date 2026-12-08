@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "state": "choose",
+  "kind": "abos",
+  "title": "Deine Abos",
+  "text": "Zu mara@example.com haben wir diese Abos gefunden. Wähle die aus, die dir gehören.",
+  "persons": [],
+  "guess": null,
+  "noneLabel": null,
+  "noneDetail": null,
+  "abos": [
+    {
+      "ticketId": 698,
+      "holder": "Mara Muster",
+      "aboName": "Ride Abo",
+      "runtime": "bis 28.02.2027",
+      "expired": false
+    },
+    {
+      "ticketId": 512,
+      "holder": "Mara Muster",
+      "aboName": "Ride Abo",
+      "runtime": "abgelaufen am 28.02.2026",
+      "expired": true
+    },
+    {
+      "ticketId": 700,
+      "holder": "Jonas Muster",
+      "aboName": "Kids Abo",
+      "runtime": "ohne Enddatum",
+      "expired": false
+    }
+  ],
+  "hint": "Abos deiner Kinder wählst du hier nicht aus. Du fügst sie danach in der App unter Profil › Familie hinzu."
+}

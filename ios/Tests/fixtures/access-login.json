@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "token": "token-jonas-0123456789a",
+  "access": "login",
+  "label": "Deine Saison",
+  "title": "Anmelden",
+  "text": "",
+  "hasPassword": true,
+  "hasPasskey": true,
+  "maskedEmail": "m•••@example.com",
+  "holder": null
+}

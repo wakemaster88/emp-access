@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-08T13:30:00.000Z",
+  "token": "token-mara-0123456789ab",
+  "viewerToken": "token-mara-0123456789ab",
+  "relation": "self",
+  "viewingName": null,
+  "pass": "RIDE",
+  "passName": "Ride Pass",
+  "passWord": "Ride",
+  "accountName": "Tuttenbrocksee",
+  "location": "Tuttenbrocksee",
+  "enabled": false,
+  "dayGuest": true,
+  "greeting": "Hi Mara",
+  "firstName": "Mara",
+  "nickname": "Mara M.",
+  "showInRanking": true,
+  "persons": [],
+  "temps": {
+    "air": "4°",
+    "water": "6,4°"
+  },
+  "news": [
+    {
+      "id": 3,
+      "title": "Nikolausfahren am 6.12.",
+      "text": "Glühwein und Kinderpunsch am Steg.",
+      "dateText": "01.12."
+    }
+  ],
+  "today": null,
+  "birthday": null,
+  "holiday": null,
+  "skills": [],
+  "konto": null,
+  "abo": {
+    "name": null,
+    "areas": [],
+    "pill": null,
+    "soon": false,
+    "daysLeft": null,
+    "daysText": null,
+    "percentLeft": null,
+    "sinceText": null,
+    "untilText": null,
+    "action": "Abos ansehen",
+    "hint": "Abo schon gekauft? Im Profil gibt es den Code für die Kasse.",
+    "text": "Mit einem Abo fährst du am Tuttenbrocksee so oft du willst.",
+    "kind": "none",
+    "title": "Du hast noch kein Abo",
+    "shopIntro": "Du hast noch kein Abo am Tuttenbrocksee. Such dir hier eins aus und buch es direkt."
+  },
+  "occupancy": {
+    "title": "Auslastung jetzt",
+    "standText": "Stand 14:25 Uhr",
+    "label": "Gut besucht",
+    "level": "medium",
+    "percent": 55,
+    "sideText": "6 Fahrer",
+    "note": "48 Starts am Lift in der letzten Stunde."
+  },
+  "opening": {
+    "open": true,
+    "text": "Heute geöffnet 12–16 Uhr",
+    "scheduleName": null
+  },
+  "beach": null,
+  "beachOpening": null,
+  "musicVote": null,
+  "musicVoteActiveHours": 2,
+  "calculator": {
+    "title": "Lohnt sich ein Abo für dich?",
+    "text": "Deine 6 Besuche dieser Saison haben 168 € gekostet. Das Abo Ride Abo kostet 399 €."
+  },
+  "offers": [
+    {
+      "id": 8,
+      "title": "Winter-Wetsuits −20 %",
+      "text": null,
+      "untilText": "bis 24.12.2026"
+    }
+  ],
+  "challenge": null,
+  "vouchers": [],
+  "nextVoucherText": "Gerade kein offener Gutschein.",
+  "soonAwardIds": [],
+  "awards": [],
+  "awardGroups": [],
+  "awardsSummary": {
+    "unlocked": 0,
+    "total": 0,
+    "tiers": [
+      {
+        "tier": "BRONZE",
+        "label": "Bronze",
+        "count": 0
+      },
+      {
+        "tier": "SILVER",
+        "label": "Silver",
+        "count": 0
+      },
+      {
+        "tier": "GOLD",
+        "label": "Gold",
+        "count": 0
+      },
+      {
+        "tier": "LEGENDARY",
+        "label": "Legendary",
+        "count": 0
+      }
+    ]
+  },
+  "nextAwardId": null,
+  "earnedAwardIds": [],
+  "unlocks": [],
+  "unlockStats": [
+    {
+      "value": "0",
+      "label": "Besuchstage 2026"
+    },
+    {
+      "value": "1.240",
+      "label": "Starts gesamt"
+    },
+    {
+      "value": "0",
+      "label": "Awards"
+    }
+  ],
+  "season": {
+    "year": 2026,
+    "levelName": null,
+    "nextText": null,
+    "percent": null,
+    "summary": "0 Besuchstage · 0 Starts",
+    "showRecap": false
+  },
+  "stats": {
+    "visitDays": 0,
+    "starts": 0,
+    "startsTotal": 1240,
+    "streakWeeks": 0,
+    "seasons": 3,
+    "seasonsSince": 2024
+  },
+  "notes": [
+    "Neue Tickets zählen von selbst mit, wenn sie auf deine E-Mail-Adresse gebucht sind. An der Kasse trägt man sie dir auch gern ein.",
+    "Die Zählung ist gerade pausiert. Deine bisherigen Werte bleiben erhalten."
+  ]
+}

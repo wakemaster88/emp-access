@@ -42,7 +42,8 @@ export async function POST(request: NextRequest) {
   const invite = await pendingFamilyInvite(token, cookie);
   const session = await mailLinkSession(token, link.email, link.version);
   const url = invite && session ? `/app/familie/${encodeURIComponent(invite.key)}` : riderAppPath(token);
-  const res = NextResponse.json({ url });
+  // `token` und `signedIn` für die native App (sie folgt keiner Adresse, sondern öffnet das Profil selbst).
+  const res = NextResponse.json({ url, token, signedIn: session != null });
   if (cookie && !invite) res.cookies.delete(FAMILY_INVITE_COOKIE);
   return session ? setRiderCookie(res, session) : res;
 }
