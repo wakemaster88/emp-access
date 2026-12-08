@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calendarDayLabel, calendarMonth, calendarMonthKey, shortTime } from "./rider-calendar";
+import { calendarDayLabel, calendarMonth, calendarMonthKey, closedTodayText, nextOpenDay, shortTime } from "./rider-calendar";
 import type { ScheduleSpec } from "./operating-hours";
 
 const lift: ScheduleSpec = {
@@ -66,4 +66,27 @@ test("calendarMonth: am Rand des Blätterbereichs kein Weiter", () => {
 
 test("calendarDayLabel", () => {
   assert.equal(calendarDayLabel("2026-11-21"), "Sa, 21.11.");
+});
+
+test("closedTodayText: Satz zu einem geschlossenen Heute mit dem nächsten offenen Tag", () => {
+  // Samstag offen: kein Satz.
+  assert.equal(closedTodayText(lift, "2026-11-21"), null);
+  // Freitag zu, morgen offen.
+  assert.equal(closedTodayText(lift, "2026-11-20"), "Heute geschlossen. Morgen 12–16 Uhr.");
+  // Montag zu, nächster Tag ist der Sonntag (der Samstag davor ist ein geschlossener Sondertag).
+  assert.equal(closedTodayText(lift, "2026-11-23"), "Heute geschlossen. Nächster Tag: So, 29.11., 12–16 Uhr.");
+  // Nach der Saison bleibt nur der Nikolaus.
+  assert.deepEqual(nextOpenDay(lift, "2026-11-30"), { ymd: "2026-12-06", hours: "12–16:30" });
+  // Nichts geplant.
+  assert.equal(closedTodayText({ name: "leer", seasons: [], exceptions: [] }, "2026-11-23"), "Heute geschlossen.");
+});
+
+test("calendarMonth: Satz zu heute nur im Monat von heute und nicht doppelt zur Liste", () => {
+  assert.equal(calendarMonth(lift, "2026-11", "2026-11-23").todayText, "Heute geschlossen. Nächster Tag: So, 29.11., 12–16 Uhr.");
+  // Heute offen: steht in der Liste.
+  assert.equal(calendarMonth(lift, "2026-11", "2026-11-21").todayText, null);
+  // Heute als geschlossener Sondertag: steht mit Notiz in der Liste.
+  assert.equal(calendarMonth(lift, "2026-11", "2026-11-28").todayText, null);
+  // Anderer Monat.
+  assert.equal(calendarMonth(lift, "2026-12", "2026-11-23").todayText, null);
 });

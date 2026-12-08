@@ -15,6 +15,7 @@ import { parseLinkRules } from "./link-rules";
 import { samePersonAbos } from "./abo-person";
 import { aboNamesRider, isKidsSubscriptionName } from "./customer-person";
 import { awardCategory, awardText, voucherShortLabel, type AwardCategory } from "./awards";
+import { compareVoucherExpiry } from "./rider-format";
 import { awardMilestones, loadGamiConfig, loadRideTemps, loadRuleData, toMilestoneRule } from "./gamification-service";
 import {
   benefitVoucherState,
@@ -482,7 +483,8 @@ export async function loadRider(
         };
       })
       .filter((v) => v.state !== "disabled")
-      .sort((a, b) => order[a.state] - order[b.state]),
+      // Offene nach Ablauf (der nächste zuerst), der Rest wie geladen: neueste zuerst.
+      .sort((a, b) => order[a.state] - order[b.state] || (a.state === "open" ? compareVoucherExpiry(a, b) : 0)),
     awards,
     unlocks,
     startsTotal: computeMetrics(allDays, cap).starts,

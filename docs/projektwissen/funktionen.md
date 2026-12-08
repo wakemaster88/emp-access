@@ -924,6 +924,44 @@ Excel-Import (`/api/warenwirtschaft/import`, Taste „Excel importieren“ auf A
   Gutschein) beginnen mit `RiderBack` (benannt nach dem Ziel) und tragen
   einen eigenen Seitentitel (`metadata.title`, Muster „%s · Ride Pass“).
   Zählwörter mit Zahl davor immer über `metricLabelFor` („1 Start“).
+- **Feinschliff aus dem UI/UX-Check** (08.12.2026, zweites Paket):
+  - Schrift: alle Größen in `rem` (wächst mit der Schriftgröße des Geräts),
+    nichts unter 12 px. Einzige Ausnahme sind die fünf Wörter der Leiste
+    unten (wie die Tab-Leiste in iOS). Tippflächen mindestens 44 px, auch
+    kleine Tasten, Chips und Textlinks (`.rd-tap`). Rahmen von Feldern und
+    Tasten `--rd-line-strong` mit mindestens 3:1.
+  - Tasten: schräg für Aktionen (auch im Freischalt-Moment), rund nur für
+    Filter (Kategorien, Bereiche). An/Aus-Einstellungen als Schalter
+    (`input.rd-toggle`), Häkchen nur für die Auswahl aus einer Liste.
+  - Gutscheine: offene nach Ablauf sortiert (`compareVoucherExpiry`), ab
+    14 Tagen vor Ablauf gelb markiert (`voucherExpiresSoon`), Hinweis auf
+    der Startseite (`vouchersSoonText`). Offene Gutscheine speichert die
+    App vorab lokal: `RiderVoucherKeep` nennt dem Service Worker die
+    Seiten (Nachricht `RIDER_KEEP`, nur `/gutscheine/<nr>` der eigenen
+    Herkunft), der Code ist damit auch ohne Netz da.
+  - Challenges: über der Rangliste steht der eigene Platz
+    (`challengeRankingText`) und der Abstand nach vorn (`challengeGapText`,
+    gerechnet von `winningGap` passend zu `rankStandings`). Die eigene
+    Zeile steht immer in der Liste, weiter hinten mit Auslassung davor.
+    Die Fotogalerie zeigt vier Fotos, der Rest kommt mit „Alle … ansehen“.
+  - Auslastung: Ist der Lift laut Betriebszeiten zu, zeigt die Karte
+    „Für heute geschlossen“ bzw. „Gerade geschlossen“ statt einer Stufe,
+    auch wenn in der letzten Stunde noch jemand fuhr (`occupancyCardText`,
+    für Web und native App gleich).
+  - Kalender: vergangene Tage gedämpft, aber mit mindestens 4,5:1; unter
+    dem Kalender „Heute geschlossen. Morgen 13–17 Uhr.“ (`closedTodayText`).
+  - Rückblick: „Niemand war öfter da als du.“ statt „100 %“
+    (`aheadOfText`), keine Kachel ohne Wert, eine einzelne Kachel über die
+    ganze Breite.
+  - Profil: jeder Abschnitt hat seinen Titel über der Karte; „Abo fehlt?“
+    steht mit aktivem Abo am Ende.
+  - Start: der Fortschritt zum nächsten Award steht nur noch einmal (bei
+    den Awards). News klappen nach dem Lesen ein: `RiderNews` merkt sich
+    gelesene Nummern im Cookie `rd_news_read` (nur Nummern, kein Bezug zur
+    Person), der Server liefert sie dann gleich als eine Zeile.
+  - Abo-Shop: „Shop lädt …“ in der weißen Fläche, bis das Fenster von anny
+    steht; darunter immer „Shop im Browser öffnen“.
+  - Der Installations-Hinweis kommt erst beim zweiten Besuch.
 - **Anmeldung** auf `/app` seit 20.11.2026 nur per E-Mail (Aaron: Karte und
   Geburtsdatum war schlecht, es soll auch ohne Abo gehen). Siehe Abschnitt
   „Anmeldung per E-Mail“ unten. Ergebnis ist der persönliche Link

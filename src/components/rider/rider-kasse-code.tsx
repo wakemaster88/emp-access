@@ -54,8 +54,9 @@ export function RiderKasseCode({ token }: { token: string }) {
   }
 
   return (
+    <>
+    <h2 className="rd-label rd-sec">Abo fehlt?</h2>
     <div className="rd-card" style={{ gap: 10 }}>
-      <b>Abo fehlt?</b>
       <span className="rd-muted">
         Steht ein Abo nicht in deiner App, etwa weil es unter einer anderen E-Mail-Adresse läuft, oder fährt dein Kind
         mit einem Abo? Zeig an der Kasse diesen Code, dann verknüpfen wir das Abo mit deiner App.
@@ -88,5 +89,6 @@ export function RiderKasseCode({ token }: { token: string }) {
       )}
       {error && <div className="rd-msg rd-msg-err" role="alert">{error}</div>}
     </div>
+    </>
   );
 }

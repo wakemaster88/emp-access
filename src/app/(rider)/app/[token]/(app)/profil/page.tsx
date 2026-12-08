@@ -17,8 +17,10 @@ export const metadata: Metadata = { title: "Profil" };
 
 /**
  * Profil: oben Bild, Name und persönliche Daten (änderbar), dann Abo,
- * „Abo fehlt?“ (Code für die Kasse), Spitzname, Familie, Anmeldung und
- * Benachrichtigungen; unten Abmelden (dieses Gerät oder alle).
+ * Spitzname, Familie, Anmeldung und Benachrichtigungen; unten Abmelden
+ * (dieses Gerät oder alle). „Abo fehlt?“ (Code für die Kasse) steht ohne
+ * aktives Abo gleich nach dem Abo, sonst am Ende. Jeder Abschnitt trägt
+ * seinen Titel über der Karte.
  * Statistik löschen gibt es nicht (Aaron, 20.11.2026).
  */
 export default async function RiderProfilePage({ params }: { params: Promise<{ token: string }> }) {
@@ -30,6 +32,9 @@ export default async function RiderProfilePage({ params }: { params: Promise<{ t
   const relation = family?.relation ?? "self";
   const self = relation === "self";
   const member = family?.members.find((m) => m.token === token);
+  // „Abo fehlt?“ steht weit oben, solange kein Abo aktiv ist; mit aktivem Abo rückt es ans Ende.
+  const aboActive = abo?.active === true;
+  const kasseCode = auth && !(auth.familyId != null && !auth.familyAdult) ? <RiderKasseCode token={token} /> : null;
 
   const subtitle = self
     ? [rider.nickname ? `„${rider.nickname}“` : null, person.email].filter(Boolean).join(" · ") || null
@@ -56,7 +61,7 @@ export default async function RiderProfilePage({ params }: { params: Promise<{ t
           <h2 className="rd-label rd-sec">{self ? "Dein Abo" : `Abo von ${member?.name ?? "Mitglied"}`}</h2>
           <div className="rd-card">
             <div className="rd-between">
-              <b style={{ fontSize: 16 }}>{abo.name}</b>
+              <b style={{ fontSize: "1rem" }}>{abo.name}</b>
               <span className={`rd-pill ${abo.active ? "rd-pill-open" : "rd-pill-off"}`}>{abo.active ? "aktiv" : "nicht aktiv"}</span>
             </div>
             <div className="rd-muted">
@@ -80,7 +85,7 @@ export default async function RiderProfilePage({ params }: { params: Promise<{ t
 
       {self ? (
         <>
-          {auth && !(auth.familyId != null && !auth.familyAdult) && <RiderKasseCode token={token} />}
+          {!aboActive && kasseCode}
           <h2 className="rd-label rd-sec">Spitzname und Rangliste</h2>
           <RiderProfileForm token={token} nickname={rider.nickname} showInRanking={rider.showInRanking} />
           {auth && family && (
@@ -93,6 +98,7 @@ export default async function RiderProfilePage({ params }: { params: Promise<{ t
             </>
           )}
           <RiderPush token={token} />
+          {aboActive && kasseCode}
           <div className="rd-sec-end">
             <RiderLogout token={token} />
             <RiderLogoutEverywhere token={token} />

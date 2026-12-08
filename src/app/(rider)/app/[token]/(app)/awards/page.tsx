@@ -113,7 +113,7 @@ export default async function RiderAwards({ params }: { params: Promise<{ token:
       <header className="rd-hero rd-aw-hero">
         <div className="rd-hero-body">
           <div className="rd-hero-line">Deine Awards</div>
-          <h1 className="rd-display" style={{ fontSize: 48, fontWeight: 800 }}>Trophy Case</h1>
+          <h1 className="rd-display" style={{ fontSize: "3rem", fontWeight: 800 }}>Trophy Case</h1>
         </div>
         <div className="rd-aw-hero-row">
           <div className="rd-display rd-aw-big">
@@ -146,9 +146,9 @@ export default async function RiderAwards({ params }: { params: Promise<{ token:
         <Link href={`${base}/gutscheine`} className="rd-card rd-aw-vz">
           <span className="rd-aw-gift"><GiftIcon size={22} /></span>
           <span className="rd-grow">
-            <b style={{ fontSize: 15 }}>{openVouchers.length === 1 ? "1 Gutschein offen" : `${openVouchers.length} Gutscheine offen`}</b>
+            <b style={{ fontSize: "0.9375rem" }}>{openVouchers.length === 1 ? "1 Gutschein offen" : `${openVouchers.length} Gutscheine offen`}</b>
             <br />
-            <span className="rd-muted" style={{ fontSize: 12.5 }}>
+            <span className="rd-muted" style={{ fontSize: "0.78125rem" }}>
               {openVouchers.slice(0, 3).map((v) => v.award?.voucherShort ?? v.label).join(" · ")}
             </span>
           </span>

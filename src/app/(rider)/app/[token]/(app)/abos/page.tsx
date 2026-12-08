@@ -33,7 +33,7 @@ export default async function RiderAbos({ params }: { params: Promise<{ token: s
       <h1 className="rd-display rd-h1">Abos</h1>
       <p className="rd-soft" style={{ margin: 0 }}>{intro}</p>
       <RiderAboShop />
-      <p className="rd-muted" style={{ margin: 0, fontSize: 12 }}>
+      <p className="rd-muted" style={{ margin: 0, fontSize: "0.75rem" }}>
         Buchung und Bezahlung laufen über anny. Nach der Buchung zeigt dir die App dein neues Abo, sobald es bei uns angekommen ist.
       </p>
     </>

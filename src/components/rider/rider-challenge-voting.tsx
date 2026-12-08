@@ -8,6 +8,9 @@ import { CHALLENGE_PHOTO_PX, votesText } from "@/lib/challenge-voting-rules";
 
 type Msg = { ok: boolean; text: string } | null;
 
+/** So viele Fotos zeigt die Galerie, bevor „Alle ansehen“ getippt wird. */
+const GALLERY_FIRST = 4;
+
 interface Props {
   token: string;
   challengeId: number;
@@ -64,6 +67,7 @@ export function RiderChallengeVoting({ token, challengeId, kind, running, ended,
   const [msg, setMsg] = useState<Msg>(null);
   const [changing, setChanging] = useState(false);
   const [zoom, setZoom] = useState<PhotoEntryView | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const base = `/api/rider/${encodeURIComponent(token)}/challenges/${challengeId}`;
 
   // Großansicht: Seite dahinter festhalten, Fokus in die Ansicht und danach zurück (wie beim Freischalt-Moment).
@@ -183,6 +187,15 @@ export function RiderChallengeVoting({ token, challengeId, kind, running, ended,
 
   const others = voting.entries.filter((e) => !e.mine);
   const mine = voting.entries.find((e) => e.mine) ?? null;
+  // Galerie: zuerst vier Fotos, der Rest auf Tippen. Das Foto mit der eigenen Stimme bleibt sichtbar.
+  const gallery = ended ? voting.entries : others;
+  const votedAt = gallery.findIndex((e) => e.voted);
+  const shown =
+    showAll || gallery.length <= GALLERY_FIRST
+      ? gallery
+      : votedAt >= GALLERY_FIRST
+        ? [...gallery.slice(0, GALLERY_FIRST - 1), gallery[votedAt]]
+        : gallery.slice(0, GALLERY_FIRST);
 
   return (
     <>
@@ -224,9 +237,9 @@ export function RiderChallengeVoting({ token, challengeId, kind, running, ended,
       )}
       {message}
 
-      {(ended ? voting.entries : others).length > 0 ? (
+      {gallery.length > 0 ? (
         <div className="rd-gallery">
-          {(ended ? voting.entries : others).map((e) => (
+          {shown.map((e) => (
             <figure key={e.id} className={`rd-photo${e.voted ? " rd-photo-voted" : ""}${e.winner ? " rd-photo-win" : ""}`}>
               <button type="button" className="rd-photo-img" onClick={() => setZoom(e)} aria-label={`Foto von ${e.name} groß ansehen`}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- Foto aus der eigenen Schnittstelle */}
@@ -254,6 +267,11 @@ export function RiderChallengeVoting({ token, challengeId, kind, running, ended,
         </div>
       ) : (
         <div className="rd-muted">{ended ? "Es wurde kein Foto eingereicht." : "Noch keine Fotos von anderen. Schau bald wieder vorbei."}</div>
+      )}
+      {gallery.length > GALLERY_FIRST && (
+        <button type="button" className="rd-btn rd-btn-ghost rd-gallery-more" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+          <span>{showAll ? "Weniger zeigen" : `Alle ${gallery.length} Fotos ansehen`}</span>
+        </button>
       )}
       {running && (
         <div className="rd-muted">

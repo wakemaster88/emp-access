@@ -60,7 +60,7 @@ export function NextAwardCard({ award, href }: { award: RiderAward; href: string
       <span className="rd-aw-next-t">
         <span className="rd-label">Nächster Award · <TierTag tier={award.tier} inline /></span>
         <span className="rd-display rd-h3">{award.name}</span>
-        <span className="rd-muted" style={{ fontSize: 13 }}>
+        <span className="rd-muted" style={{ fontSize: "0.8125rem" }}>
           {awardRemainingText(award)}
           {award.voucherLabel ? ` Dafür gibt es: ${award.voucherLabel}.` : ""}
           {award.skillLabel ? ` Dazu der Skill: ${award.skillLabel}.` : ""}

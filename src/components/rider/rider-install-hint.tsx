@@ -1,6 +1,32 @@
 "use client";
 
+import { useMemo, useSyncExternalStore } from "react";
 import { useInstallState } from "@/components/pwa/use-install-state";
+
+const FIRST_VISIT_KEY = "rd-first-visit-at";
+/** Ab so viel Abstand zum ersten Öffnen zählt ein Aufruf als zweiter Besuch. */
+const SECOND_VISIT_MS = 30 * 60_000;
+
+const subscribeNoop = () => () => {};
+
+/**
+ * Beim allerersten Besuch stört der Hinweis mehr, als er hilft: er liegt mit
+ * der Leiste über fast einem Drittel des Bildschirms. Darum merkt sich der
+ * Browser das erste Öffnen, und der Hinweis kommt erst beim nächsten Besuch.
+ */
+function isSecondVisit(): boolean {
+  try {
+    const first = Number(localStorage.getItem(FIRST_VISIT_KEY) || 0);
+    if (!first) {
+      localStorage.setItem(FIRST_VISIT_KEY, String(Date.now()));
+      return false;
+    }
+    return Date.now() - first >= SECOND_VISIT_MS;
+  } catch {
+    // Speicher gesperrt (Privatmodus): Hinweis wie bisher zeigen.
+    return true;
+  }
+}
 
 const SHARE = (
   <svg aria-label="Teilen" role="img" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -20,11 +46,13 @@ const PLUS = (
  * iPhone: Anleitung Teilen › Zum Home-Bildschirm (Safari hat keinen Dialog).
  * Android/Chrome: echte Taste „Installieren“. Verschwindet als installierte
  * App und lässt sich 14 Tage lang wegklicken (eigener Schlüssel, unabhängig
- * vom Hinweis der Verwaltung).
+ * vom Hinweis der Verwaltung). Beim ersten Besuch bleibt er weg.
  */
 export function RiderInstallHint({ name = "Ride Pass" }: { name?: string }) {
   const { info, canPrompt, install, dismiss, showBanner } = useInstallState("rd-install-dismissed-at");
-  if (!info || !showBanner) return null;
+  const isClient = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const secondVisit = useMemo(() => isClient && isSecondVisit(), [isClient]);
+  if (!info || !showBanner || !secondVisit) return null;
 
   return (
     <div className="rd-install" role="region" aria-label="Als App installieren">

@@ -54,7 +54,7 @@ export function RiderProfileForm({ token, nickname, showInRanking, managed = fal
           <br />
           <span className="rd-muted">Mit Spitznamen in Ranglisten und Challenges stehen</span>
         </span>
-        <input type="checkbox" checked={ranking} onChange={(e) => setRanking(e.target.checked)} />
+        <input type="checkbox" role="switch" className="rd-toggle" checked={ranking} onChange={(e) => setRanking(e.target.checked)} />
       </label>
       {msg && <div className={`rd-msg ${msg.ok ? "rd-msg-ok" : "rd-msg-err"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</div>}
       <button type="submit" className="rd-btn rd-btn-wide" disabled={busy}><span>Speichern</span></button>

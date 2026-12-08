@@ -5,7 +5,7 @@
  */
 .rd-me { display: flex; flex-direction: column; gap: 12px; }
 .rd-me-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 2px; }
-.rd-me-name { font-size: 34px; overflow-wrap: anywhere; }
+.rd-me-name { font-size: 2.125rem; overflow-wrap: anywhere; }
 .rd-me-sub { margin-top: 4px; overflow-wrap: anywhere; }
 
 .rd-avatar {
@@ -30,7 +30,7 @@ div.rd-avatar { cursor: default; }
   font-family: var(--font-barlow-condensed), var(--font-inter), sans-serif;
   font-style: italic;
   font-weight: 700;
-  font-size: 30px;
+  font-size: 1.875rem;
   letter-spacing: 0.02em;
 }
 .rd-avatar:disabled { opacity: 0.6; }
@@ -58,10 +58,11 @@ div.rd-avatar { cursor: default; }
 
 /* Kleine Abschnittsüberschrift über einer Karte. */
 .rd-sec { margin: 10px 0 -4px; }
+.rd-sec > .rd-label { margin: 0; }
 
 /* Einstellungen als Zeilen: Titel mit Stand darunter, Taste rechts. */
 .rd-set > div > .rd-grow { display: flex; flex-direction: column; gap: 2px; }
-.rd-set > div > .rd-grow .rd-dim { font-size: 13px; }
+.rd-set > div > .rd-grow .rd-dim { font-size: 0.8125rem; }
 .rd-set > .rd-set-form { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 0 14px; }
 .rd-set > .rd-msg { min-height: 0; margin-bottom: 12px; border-top: 0; }
 

@@ -7,6 +7,7 @@
  */
 import { openingForDay, type ScheduleSpec } from "./operating-hours";
 import { addMonthsToYmd, firstOfMonth, monthGrid, monthTitle } from "./operating-calendar";
+import { addCalendarDays } from "./berlin-day";
 
 const WEEKDAY_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
@@ -42,6 +43,39 @@ export interface CalendarMonth {
   list: CalendarDay[];
   prev: string | null;
   next: string | null;
+  /**
+   * Im Monat von heute, wenn heute zu ist und nicht ohnehin in der Liste
+   * steht: „Heute geschlossen. Nächster Tag: Mi, 09.12., 13–17 Uhr.“
+   */
+  todayText: string | null;
+}
+
+/** So weit sucht `nextOpenDay` nach vorn. */
+const NEXT_OPEN_DAYS = 366;
+
+function hoursOf(schedule: ScheduleSpec, ymd: string): string | null {
+  const o = openingForDay(schedule, ymd);
+  if (o.closed || o.windows.length === 0) return null;
+  return o.windows.map((w) => `${shortTime(w.opensAt)}–${shortTime(w.closesAt)}`).join(" und ");
+}
+
+/** Der nächste offene Tag nach `after`, höchstens ein Jahr voraus. */
+export function nextOpenDay(schedule: ScheduleSpec, after: string): { ymd: string; hours: string } | null {
+  for (let i = 1; i <= NEXT_OPEN_DAYS; i++) {
+    const ymd = addCalendarDays(after, i);
+    const hours = hoursOf(schedule, ymd);
+    if (hours) return { ymd, hours };
+  }
+  return null;
+}
+
+/** Satz zu einem geschlossenen Heute, mit dem nächsten offenen Tag, wenn einer geplant ist. */
+export function closedTodayText(schedule: ScheduleSpec, today: string): string | null {
+  if (hoursOf(schedule, today)) return null;
+  const next = nextOpenDay(schedule, today);
+  if (!next) return "Heute geschlossen.";
+  const when = next.ymd === addCalendarDays(today, 1) ? "Morgen" : `Nächster Tag: ${calendarDayLabel(next.ymd)},`;
+  return `Heute geschlossen. ${when} ${next.hours} Uhr.`;
 }
 
 /** "Sa, 21.11." */
@@ -89,5 +123,6 @@ export function calendarMonth(schedule: ScheduleSpec, monthKey: string, today: s
     list,
     prev: calendarMonthKey(prev, today) === prev ? prev : null,
     next: calendarMonthKey(next, today) === next ? next : null,
+    todayText: monthKey === today.slice(0, 7) && !list.some((d) => d.today) ? closedTodayText(schedule, today) : null,
   };
 }

@@ -14,6 +14,7 @@ import {
   challengePhase,
   dbDateToYmd,
   offerVisible,
+  winningGap,
   ymdToDbDate,
   type ChallengeKind,
   type ChallengePhase,
@@ -52,7 +53,13 @@ export interface RiderChallenge {
   /** Top X: eigener Platz (null ohne Start im Zeitraum) und Zahl der Teilnehmer. */
   rank: number | null;
   participants: number;
-  top: Array<{ rank: number; name: string; value: number; me: boolean }>;
+  /**
+   * Die besten Plätze. Steht die Person weiter hinten, hängt ihre eigene Zeile
+   * am Ende (`apart`: zwischen ihr und der Zeile davor liegen weitere Plätze).
+   */
+  top: Array<{ rank: number; name: string; value: number; me: boolean; apart?: boolean }>;
+  /** Laufende Top X: so viel fehlt bis zu einem Gewinnplatz (0 = steht schon dort), sonst null. */
+  gap: number | null;
   /** Foto-Challenge und Abstimmung: Fotos bzw. Antworten mit dem Stand der Person. */
   voting: VotingView | null;
 }
@@ -159,7 +166,11 @@ export async function loadRiderChallenges(
     if (c.kind === "TOP_X") {
       const ranked = rankUnits(units, c.topCount ?? 0);
       rank = ranked.find((s) => s.key === myKey)?.rank ?? null;
-      const shown = ranked.slice(0, Math.max(c.topCount ?? 0, 5));
+      const head = Math.max(c.topCount ?? 0, 5);
+      const shown = ranked.slice(0, head);
+      // Die eigene Zeile immer zeigen, auch weiter hinten (UI/UX-Check 08.12.2026).
+      const ownIndex = ranked.findIndex((s) => s.key === myKey);
+      if (ownIndex >= head) shown.push(ranked[ownIndex]);
       const profileIds = shown.map((s) => s.unit.profileId).filter((id): id is number => id != null);
       const profiles = profileIds.length
         ? await prisma.riderProfile.findMany({
@@ -168,10 +179,11 @@ export async function loadRiderChallenges(
           })
         : [];
       const nick = new Map(profiles.map((p) => [p.id, p.nickname]));
-      top = shown.map((s) => ({
+      top = shown.map((s, i) => ({
         rank: s.rank,
         value: s.value,
         me: s.key === myKey,
+        ...(i === head && ownIndex > head ? { apart: true } : {}),
         name:
           s.key === myKey
             ? "Du"
@@ -198,6 +210,10 @@ export async function loadRiderChallenges(
       rank,
       participants: units.filter((u) => u.value > 0).length,
       top,
+      gap:
+        c.kind === "TOP_X" && phase === "running"
+          ? winningGap(units.filter((u) => u.key !== myKey).map((u) => u.value), c.topCount ?? 0, mine?.value ?? 0)
+          : null,
       voting: voting.get(c.id) ?? null,
     });
   }

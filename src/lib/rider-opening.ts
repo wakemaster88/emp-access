@@ -24,6 +24,8 @@ export interface RiderOpening {
   text: string;
   /** Notiz eines heutigen Ausnahmetags, z. B. „Nikolaus“. */
   note: string | null;
+  /** Gerade zu, öffnet aber heute noch (vor Betriebsbeginn oder in einer Pause). */
+  opensToday?: boolean;
 }
 
 /** Welches Profil gilt für den Lift? Siehe `operating-role.ts`. */
@@ -64,7 +66,7 @@ export function riderOpening(schedule: ScheduleSpec, now: Date, tz: string = DEF
   if (!state.until) return { open: false, text: "Zurzeit keine Öffnungszeiten geplant", note };
   const opensDay = dayWord(tzYmd(state.until, tz), today);
   const word = opensDay === "heute" || opensDay === "morgen" ? opensDay : `am ${opensDay}`;
-  return { open: false, text: `Öffnet ${word} um ${shortInstant(state.until, tz)} Uhr`, note };
+  return { open: false, text: `Öffnet ${word} um ${shortInstant(state.until, tz)} Uhr`, note, opensToday: opensDay === "heute" };
 }
 
 /** Öffnungszeiten am Lift für ein Konto; null, wenn kein passendes Profil eingerichtet ist. */

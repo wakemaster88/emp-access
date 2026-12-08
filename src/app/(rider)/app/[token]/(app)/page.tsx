@@ -1,5 +1,8 @@
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { RiderNews } from "@/components/rider/rider-news";
+import { NEWS_READ_COOKIE, parseNewsRead } from "@/lib/rider-news-read";
 import { requireRider, riderFamilyView } from "@/lib/rider-auth";
 import { kontoRidersFor } from "@/lib/rider-konto";
 import { RiderForWhom } from "@/components/rider/rider-for-whom";
@@ -11,11 +14,11 @@ import { loadRiderHoliday, type RiderHolidayView } from "@/lib/rider-holiday";
 import { holidayDayLabel } from "@/lib/holidays";
 import { loadRiderBirthday, type RiderBirthdayView } from "@/lib/rider-birthday";
 import { RiderBirthdayAnnounce } from "@/components/rider/rider-birthday-announce";
-import { fmtDay, voucherValidity } from "@/lib/rider-format";
+import { fmtDay, voucherExpiresSoon, voucherValidity, vouchersSoonText } from "@/lib/rider-format";
 import { aboStatus, RIDER_LOCATION } from "@/lib/rider-shop";
-import { OCCUPANCY_LABEL } from "@/lib/rider-occupancy";
+import { occupancyCardText } from "@/lib/rider-occupancy-labels";
 import { BEACH_LABEL } from "@/lib/beach-occupancy";
-import { awardRemainingText, nextAward, voucherHeadline } from "@/lib/awards";
+import { nextAward, voucherHeadline } from "@/lib/awards";
 import { berlinYmd } from "@/lib/berlin-day";
 import type { RiderView } from "@/lib/rider-app";
 import { AwardBadge } from "@/components/rider/award-badge";
@@ -37,12 +40,6 @@ const QR_ICON = (
 const CLOCK_ICON = (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
-  </svg>
-);
-
-const MEGAPHONE_ICON = (
-  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" />
   </svg>
 );
 
@@ -84,7 +81,7 @@ function TodayCard({
   const minutes = Math.max(0, Math.round((t.lastStartAt.getTime() - t.firstStartAt.getTime()) / 60_000));
   const ymd = berlinYmd(new Date());
   const unlockedToday = rider.awards.filter((a) => a.unlocked && a.awardedAt && berlinYmd(a.awardedAt) === ymd);
-  const upcoming = nextAward(rider.awards);
+  // Der Fortschritt zum nächsten Award steht nur einmal auf der Seite, unten bei den Awards.
   const cold = rider.awards.find((a) => a.metric === "COLD_DAYS" && a.tempBelow != null);
   const waterNow = t.waterTemp ?? water;
   const record = t.bestBefore > 0 && t.starts > t.bestBefore;
@@ -96,7 +93,7 @@ function TodayCard({
     <section className="rd-card rd-today" aria-label="Dein Tag heute">
       <div className="rd-between">
         <div className="rd-label">Dein Tag heute</div>
-        <span className="rd-muted" style={{ fontSize: 12 }}>Besuchstag {rider.visitDays} in {rider.year}</span>
+        <span className="rd-muted" style={{ fontSize: "0.75rem" }}>Besuchstag {rider.visitDays} in {rider.year}</span>
       </div>
       {beach ? (
         <div className="rd-today-stats">
@@ -195,17 +192,6 @@ function TodayCard({
           {CHEVRON_RIGHT}
         </Link>
       )}
-      {upcoming && (
-        <Link href={`${base}/awards/${upcoming.id}`} prefetch={false} className="rd-today-row">
-          <span className="rd-grow">
-            <b>{upcoming.name}</b> <span className="rd-muted">· {awardRemainingText(upcoming)}</span>
-            <span className="rd-bar" style={{ display: "block" }}>
-              <i style={{ width: `${Math.min(100, (upcoming.value / upcoming.threshold) * 100)}%` }} />
-            </span>
-          </span>
-          {CHEVRON_RIGHT}
-        </Link>
-      )}
       {task && (
         <Link href={`${base}/challenges`} className="rd-today-row">
           <span className="rd-grow">
@@ -285,6 +271,8 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
   const { token } = await params;
   const rider = await requireRider(token);
   const base = await riderBase(token);
+  // Gelesene News kennt der Browser (Cookie): so kommen sie gleich eingeklappt, ohne Sprung nach dem Laden.
+  const newsRead = parseNewsRead((await cookies()).get(NEWS_READ_COOKIE)?.value);
   const [news, offers, challenges, occupancy, opening, family, beach, air, water, holiday, musicVote, skills, birthday, beachOpening] = await Promise.all([
     // Für alle Kunden gleiche Werte kommen 30 s aus dem Speicher (lib/rider-home-cache).
     homeOffers(rider.accountId, rider.pass, "NEWS"),
@@ -323,11 +311,12 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
   const konto = family?.relation === "self" ? await kontoRidersFor(rider.profileId) : null;
   const challenge = challenges.find((c) => c.phase === "running" && !c.won) ?? null;
   const open = rider.vouchers.filter((v) => v.state === "open");
+  const vouchersSoon = vouchersSoonText(open);
   const { current, next } = rider.level;
   const abo = aboStatus(rider.abo);
   const soon = abo.kind === "active" && abo.daysLeft <= RENEWAL_HINT_DAYS;
-  // Lift zu und niemand gefahren: „Geschlossen“ statt „Gerade ruhig“ und leerem Balken.
-  const closedQuiet = opening != null && !opening.open && occupancy?.riders === 0;
+  // Lift laut Betriebszeiten zu: „Geschlossen“ statt einer Stufe, auch wenn in der letzten Stunde noch jemand fuhr.
+  const occText = occupancy ? occupancyCardText(occupancy, opening) : null;
   // Beach Pass: kein Lift (Auslastung, Playlist), dafür das Strandbad.
   const beachPass = rider.pass === "BEACH";
   const lift = beachPass ? null : occupancy;
@@ -369,22 +358,16 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
         </div>
       </div>
 
-      {/* News (z. B. geänderte Öffnungszeiten) ganz oben, die neueste zuerst. */}
-      {news.slice(0, 3).map((n) => (
-        <section key={n.id} className="rd-card rd-news" aria-label={`News: ${n.title}`}>
-          <div className="rd-news-head">
-            <span className="rd-news-icon">{MEGAPHONE_ICON}</span>
-            <span className="rd-label rd-grow">News</span>
-            {n.validFrom && (
-              <span className="rd-muted" style={{ fontSize: 12 }}>
-                {n.validFrom.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "UTC" })}
-              </span>
-            )}
-          </div>
-          <b className="rd-news-title">{n.title}</b>
-          {n.text && <span className="rd-soft">{n.text}</span>}
-        </section>
-      ))}
+      {/* News (z. B. geänderte Öffnungszeiten) ganz oben, die neueste zuerst; gelesene nur noch als eine Zeile. */}
+      <RiderNews
+        read={newsRead}
+        items={news.slice(0, 3).map((n) => ({
+          id: n.id,
+          title: n.title,
+          text: n.text,
+          dateText: n.validFrom ? n.validFrom.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "UTC" }) : null,
+        }))}
+      />
 
       {rider.today && <TodayCard rider={rider} base={base} water={water} air={air} challenge={challenge} />}
 
@@ -418,7 +401,7 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
               <div className="rd-label">Dein Abo</div>
               <span className={`rd-pill ${soon ? "rd-pill-soon" : "rd-pill-open"}`}>{soon ? "Läuft bald ab" : "Aktiv"}</span>
             </div>
-            <b style={{ fontSize: 15 }}>{rider.abo.name}</b>
+            <b style={{ fontSize: "0.9375rem" }}>{rider.abo.name}</b>
             <div className="rd-abo-days">
               {abo.daysLeft <= 0 ? (
                 <span>Gilt nur noch heute</span>
@@ -434,7 +417,7 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
                 <div className="rd-bar" role="img" aria-label={`Noch ${left} Prozent der Laufzeit übrig`}>
                   <i style={{ width: `${left}%` }} />
                 </div>
-                <div className="rd-between rd-muted" style={{ fontSize: 12 }}>
+                <div className="rd-between rd-muted" style={{ fontSize: "0.75rem" }}>
                   <span>seit {fmtDay(start)}</span>
                   <span>bis {fmtDay(abo.endDate)}</span>
                 </div>
@@ -459,7 +442,7 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
       {abo.kind === "unlimited" && rider.abo && (
         <div className="rd-card">
           <div className="rd-label">Dein Abo</div>
-          <b style={{ fontSize: 15 }}>{rider.abo.name}</b>
+          <b style={{ fontSize: "0.9375rem" }}>{rider.abo.name}</b>
           <span className="rd-muted">gültig ohne Ablaufdatum</span>
         </div>
       )}
@@ -467,7 +450,7 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
       {abo.kind === "paymentOpen" && rider.abo && (
         <div className="rd-card rd-abo-warn" role="status" style={{ gap: 4 }}>
           <div className="rd-label">Dein Abo</div>
-          <b style={{ fontSize: 15 }}>Zahlung offen, Abo pausiert</b>
+          <b style={{ fontSize: "0.9375rem" }}>Zahlung offen, Abo pausiert</b>
           <span className="rd-soft">
             {rider.abo.name}: {abo.text} Bitte bezahl die Rechnung in deinem anny-Konto. Danach ist dein Abo
             automatisch wieder aktiv{abo.endDate ? ` und gilt bis ${fmtDay(abo.endDate)}` : ""}.
@@ -512,32 +495,29 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
         <div className="rd-card">
           <div className="rd-between">
             <div className="rd-label">Auslastung jetzt</div>
-            <span className="rd-muted" style={{ fontSize: 12 }}>
+            <span className="rd-muted" style={{ fontSize: "0.75rem" }}>
               Stand {occupancy.at.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr
             </span>
           </div>
-          {closedQuiet ? (
-            <div className="rd-display rd-h2">Geschlossen</div>
-          ) : (
+          {occText && occText.level === "closed" ? (
+            <>
+              <div className="rd-display rd-h2">{occText.label}</div>
+              {occText.note && <span className="rd-muted">{occText.note}</span>}
+            </>
+          ) : occText && (
             <>
               <div className="rd-between">
-                <div className="rd-display rd-h2">{OCCUPANCY_LABEL[occupancy.level]}</div>
-                <span className="rd-muted">
-                  {occupancy.riders === 1 ? "1 Fahrer" : `${occupancy.riders} Fahrer`}
-                </span>
+                <div className="rd-display rd-h2">{occText.label}</div>
+                <span className="rd-muted">{occText.sideText}</span>
               </div>
               <div
-                className={`rd-bar rd-occ-${occupancy.level}`}
+                className={`rd-bar rd-occ-${occText.level}`}
                 role="img"
-                aria-label={`${OCCUPANCY_LABEL[occupancy.level]}: ${occupancy.riders} Fahrer und ${occupancy.starts} Starts in der letzten Stunde`}
+                aria-label={`${occText.label}: ${occupancy.riders} Fahrer und ${occupancy.starts} Starts in der letzten Stunde`}
               >
-                <i style={{ width: `${occupancy.percent}%` }} />
+                <i style={{ width: `${occText.percent}%` }} />
               </div>
-              <span className="rd-muted">
-                {occupancy.riders === 0
-                  ? "In der letzten Stunde ist niemand am Lift gestartet."
-                  : `${occupancy.starts === 1 ? "1 Start" : `${occupancy.starts} Starts`} am Lift in der letzten Stunde.`}
-              </span>
+              <span className="rd-muted">{occText.note}</span>
             </>
           )}
           {opening && (
@@ -561,7 +541,7 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
             <>
               <div className="rd-between">
                 <div className="rd-label">{beach.areaName} jetzt</div>
-                <span className="rd-muted" style={{ fontSize: 12 }}>
+                <span className="rd-muted" style={{ fontSize: "0.75rem" }}>
                   Stand {beach.at.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr
                 </span>
               </div>
@@ -642,13 +622,14 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
         <div className="rd-card rd-muted">{nextVoucher}</div>
       ) : (
         <div className="rd-card rd-list">
+          {vouchersSoon && <Link href={`${base}/gutscheine`} className="rd-soon rd-soon-line">{vouchersSoon}</Link>}
           {open.slice(0, 3).map((v) => (
             <Link key={v.id} href={`${base}/gutscheine/${v.id}`}>
               {QR_ICON}
               <span className="rd-grow">
                 <b>{voucherHeadline(v.label, v.award?.voucherShort).head}</b>
                 <br />
-                <span className="rd-muted">Gültig {voucherValidity(v.expiresAt)}</span>
+                <span className={voucherExpiresSoon(v.expiresAt) ? "rd-soon" : "rd-muted"}>Gültig {voucherValidity(v.expiresAt)}</span>
               </span>
               <span className="rd-btn rd-btn-sm"><span>Zeigen</span></span>
             </Link>

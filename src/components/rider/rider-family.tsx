@@ -123,8 +123,9 @@ export function RiderFamily({ token, selfId, members, childOfFamily }: Props) {
 
   if (childOfFamily) {
     return (
+      <>
+      <h2 className="rd-label rd-sec">Familie</h2>
       <div className="rd-card" style={{ gap: 10 }}>
-        <b>Familie</b>
         <span className="rd-muted">
           Du gehörst zu einer Familie. Die Erwachsenen der Familie sehen dein Abo, deine Statistik und deine Gutscheine.
         </span>
@@ -138,12 +139,14 @@ export function RiderFamily({ token, selfId, members, childOfFamily }: Props) {
           <button type="button" className="rd-btn rd-btn-ghost rd-btn-wide" onClick={() => setConfirm("leave")}><span>Familie verlassen</span></button>
         )}
       </div>
+      </>
     );
   }
 
   return (
+    <>
+    <h2 className="rd-label rd-sec">Familie</h2>
     <div className="rd-card" style={{ gap: 12 }}>
-      <b>Familie</b>
       {others.length === 0 ? (
         <span className="rd-muted">
           Verwalte die Abos deiner Familie in einer App. Lade Erwachsene per E-Mail ein, sie behalten ihren eigenen Zugang; Kinder brauchen keinen.
@@ -242,6 +245,7 @@ export function RiderFamily({ token, selfId, members, childOfFamily }: Props) {
           <button type="button" className="rd-btn rd-btn-danger rd-btn-wide" onClick={() => setConfirm("leave")}><span>Familie verlassen</span></button>
         ))}
     </div>
+    </>
   );
 }
 

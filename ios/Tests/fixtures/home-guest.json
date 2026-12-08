@@ -83,6 +83,7 @@
   ],
   "challenge": null,
   "vouchers": [],
+  "vouchersSoonText": null,
   "nextVoucherText": "Gerade kein offener Gutschein.",
   "soonAwardIds": [],
   "awards": [],

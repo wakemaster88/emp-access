@@ -148,18 +148,22 @@ const CHALLENGES: RiderChallenge[] = [
   {
     id: 4, name: "Dezember-Starts", description: "Wer fährt im Dezember am meisten?", kind: "TOP_X", metric: "STARTS", condition: "",
     phase: "running", startDate: day("2026-12-01"), endDate: day("2026-12-31"), endTime: null, voucherLabel: "Tageskarte", skillLabel: null,
-    value: 41, threshold: null, topCount: 3, won: false, rank: 2, participants: 17,
+    value: 12, threshold: null, topCount: 3, won: false, rank: 9, participants: 17,
     top: [
       { rank: 1, name: "Anonym", value: 59, me: false },
-      { rank: 2, name: "Du", value: 41, me: true },
+      { rank: 2, name: "Wakequeen", value: 41, me: false },
       { rank: 3, name: "Lenny", value: 38, me: false },
+      { rank: 4, name: "Anonym", value: 30, me: false },
+      { rank: 5, name: "Kicker-Kalle", value: 24, me: false },
+      { rank: 9, name: "Du", value: 12, me: true, apart: true },
     ],
+    gap: 26,
     voting: null,
   },
   {
     id: 5, name: "Nikolaus-Foto", description: "Zeig dein bestes Foto mit Mütze.", kind: "PHOTO", metric: "STARTS", condition: "",
     phase: "running", startDate: day("2026-12-06"), endDate: day("2026-12-13"), endTime: "18:00", voucherLabel: "Hoodie", skillLabel: null,
-    value: 0, threshold: null, topCount: 1, won: false, rank: null, participants: 0, top: [],
+    value: 0, threshold: null, topCount: 1, won: false, rank: null, participants: 0, top: [], gap: null,
     voting: {
       entries: [
         { id: 31, name: "Du", mine: true, votes: null, rank: null, winner: false, voted: false, hidden: false },
@@ -175,7 +179,7 @@ const CHALLENGES: RiderChallenge[] = [
   {
     id: 6, name: "Welche Musik im Frühjahr?", description: null, kind: "POLL", metric: "STARTS", condition: "",
     phase: "ended", startDate: day("2026-11-20"), endDate: day("2026-11-30"), endTime: null, voucherLabel: null, skillLabel: null,
-    value: 0, threshold: null, topCount: null, won: false, rank: null, participants: 0, top: [],
+    value: 0, threshold: null, topCount: null, won: false, rank: null, participants: 0, top: [], gap: null,
     voting: {
       entries: [],
       myEntry: null,
@@ -191,7 +195,7 @@ const CHALLENGES: RiderChallenge[] = [
   {
     id: 7, name: "10 Besuchstage im Advent", description: null, kind: "TASK", metric: "VISIT_DAYS", condition: "10 Besuchstage vom 10. bis 24.12.", phase: "upcoming",
     startDate: day("2026-12-10"), endDate: day("2026-12-24"), endTime: null, voucherLabel: null, skillLabel: "Außendusche · 5×",
-    value: 0, threshold: 10, topCount: null, won: false, rank: null, participants: 0, top: [], voting: null,
+    value: 0, threshold: 10, topCount: null, won: false, rank: null, participants: 0, top: [], gap: null, voting: null,
   },
 ];
 

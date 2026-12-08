@@ -134,7 +134,7 @@ export function RiderMusicVote({ token, initial }: { token: string; initial: Mus
         <div id="rd-vote-panel" className="rd-vote-panel">
           <div className="rd-between">
             <b>{view.canVote ? "Was soll laufen?" : "Die Fahrer wählen die Musik"}</b>
-            <span className="rd-muted" style={{ fontSize: 12 }}>
+            <span className="rd-muted" style={{ fontSize: "0.75rem" }}>
               {view.voters === 1 ? "1 Stimme" : `${view.voters} Stimmen`}
             </span>
           </div>
@@ -175,7 +175,7 @@ export function RiderMusicVote({ token, initial }: { token: string; initial: Mus
           </ul>
           {error && <span className="rd-msg rd-msg-err" role="alert">{error}</span>}
           {status && <span className="rd-soft">{status}</span>}
-          <span className="rd-muted" style={{ fontSize: 12 }}>
+          <span className="rd-muted" style={{ fontSize: "0.75rem" }}>
             {view.canVote
               ? view.myOption != null
                 ? `Deine Stimme zählt, bis du ${VOTE_ACTIVE_HOURS} Stunden nicht mehr am Lift gestartet bist. Nochmal tippen nimmt sie zurück.`

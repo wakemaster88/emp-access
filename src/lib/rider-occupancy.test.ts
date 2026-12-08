@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeThresholds, occupancyLevel, summarizeOccupancy } from "./rider-occupancy";
+import { occupancyCardText } from "./rider-occupancy-labels";
 
 test("occupancyLevel teilt nach Fahrern der letzten Stunde ein (Vorgabe 10 / 25)", () => {
   assert.equal(occupancyLevel(0), "none");
@@ -35,4 +36,25 @@ test("summarizeOccupancy zählt Fahrer einmal, Starts jeden Scan", () => {
   assert.equal(s.level, "low");
   assert.equal(s.percent, 9); // 3 von 35
   assert.equal(summarizeOccupancy(Array.from({ length: 40 }, (_, i) => ({ ticketId: i })), at).percent, 100);
+});
+
+test("occupancyCardText: Stufe im Betrieb, „geschlossen“ nach Betriebsschluss", () => {
+  const occ = { riders: 6, starts: 14, level: "low" as const, percent: 24 };
+  const quiet = { riders: 0, starts: 0, level: "none" as const, percent: 0 };
+  // Geöffnet oder ohne hinterlegte Zeiten: die Stufe.
+  for (const opening of [{ open: true }, null]) {
+    assert.deepEqual(occupancyCardText(occ, opening), {
+      label: "Freie Bahn", level: "low", percent: 24, sideText: "6 Fahrer", note: "14 Starts am Lift in der letzten Stunde.",
+    });
+  }
+  assert.equal(occupancyCardText(quiet, { open: true }).note, "In der letzten Stunde ist niemand am Lift gestartet.");
+  assert.equal(occupancyCardText({ ...occ, riders: 1, starts: 1 }, { open: true }).sideText, "1 Fahrer");
+  // Zu, aber in der letzten Stunde fuhr noch jemand: keine Stufe, die Starts klein darunter.
+  assert.deepEqual(occupancyCardText(occ, { open: false }), {
+    label: "Für heute geschlossen", level: "closed", percent: 0, sideText: null, note: "14 Starts am Lift in der letzten Stunde.",
+  });
+  // Vor Betriebsbeginn oder in einer Pause.
+  assert.equal(occupancyCardText(occ, { open: false, opensToday: true }).label, "Gerade geschlossen");
+  // Zu und niemand gefahren.
+  assert.deepEqual(occupancyCardText(quiet, { open: false }), { label: "Geschlossen", level: "closed", percent: 0, sideText: null, note: null });
 });

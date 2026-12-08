@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadRiderRecap } from "@/lib/rider-app";
 import { requireRider } from "@/lib/rider-auth";
-import { formatDegrees, tempStatNote, ymdToDbDate } from "@/lib/gamification";
+import { aheadOfText, formatDegrees, tempStatNote, ymdToDbDate } from "@/lib/gamification";
 import { fmtDay } from "@/lib/rider-format";
 import { prisma } from "@/lib/prisma";
 import { RiderBack } from "@/components/rider/rider-back";
@@ -32,6 +32,7 @@ export default async function RiderRecapPage({
   const level = year === rider.year ? rider.level : null;
   // Beach Pass: Tage am Strand, keine Starts.
   const beach = rider.pass === "BEACH";
+  const ahead = aheadOfText(data.aheadOf, beach ? "Beach-Abo-Kunden" : "Abo-Fahrer");
   // Knopf zur anderen Saison nur, wenn es dort Besuchstage gibt (sonst führt er auf eine leere Seite).
   const otherDays =
     other === rider.year
@@ -55,9 +56,7 @@ export default async function RiderRecapPage({
             ? recap.visitDays === 1 ? "Tag am Strand" : "Tage am Strand"
             : recap.visitDays === 1 ? "Tag auf dem Wasser" : "Tage auf dem Wasser"}
         </div>
-        {data.aheadOf != null && data.aheadOf >= 50 && (
-          <div>Damit warst du öfter da als {data.aheadOf} % der {beach ? "Beach-Abo-Kunden" : "Abo-Fahrer"}.</div>
-        )}
+        {ahead && <div>{ahead}</div>}
         {recap.firstDay && recap.lastDay && recap.firstDay !== recap.lastDay && (
           <div>Vom {fmtDay(ymdToDbDate(recap.firstDay))} bis {fmtDay(ymdToDbDate(recap.lastDay))}.</div>
         )}
@@ -106,13 +105,12 @@ export default async function RiderRecapPage({
               <div className="rd-muted">{tempStatNote(data.air, recap.visitDays)}</div>
             </div>
           )}
-          {(data.water || data.waterSensor) && (
+          {/* Ohne Messwert an den eigenen Tagen keine Kachel: ein Strich sähe wie ein Fehler aus. */}
+          {data.water && (
             <div className="rd-stat">
-              <div className="rd-display">{data.water ? `${formatDegrees(data.water.avg)}°` : "–"}</div>
+              <div className="rd-display">{formatDegrees(data.water.avg)}°</div>
               <b>Wasser im Schnitt</b>
-              <div className="rd-muted">
-                {data.water ? tempStatNote(data.water, recap.visitDays) : "an deinen Tagen noch nicht gemessen"}
-              </div>
+              <div className="rd-muted">{tempStatNote(data.water, recap.visitDays)}</div>
             </div>
           )}
         </div>
@@ -121,7 +119,7 @@ export default async function RiderRecapPage({
       {level?.current && (
         <div className="rd-card">
           <div className="rd-label">Erreichte Stufe</div>
-          <div className="rd-display" style={{ fontSize: 40 }}>{level.current.name}</div>
+          <div className="rd-display" style={{ fontSize: "2.5rem" }}>{level.current.name}</div>
           {level.next && (
             <div className="rd-muted">Noch {level.next.threshold - level.next.value} bis {level.next.name}</div>
           )}

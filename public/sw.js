@@ -24,6 +24,10 @@
  *    mit 200, hoechstens RIDER_MAX_ENTRIES Stueck und RIDER_MAX_AGE_MS alt.
  *    Leitet der Server zur Anmeldung um, fliegen die Seiten dieses Fahrers
  *    raus; beim Abmelden loescht die App den ganzen Cache.
+ *    Offene Gutscheine speichert die App vorab (Nachricht RIDER_KEEP mit den
+ *    Adressen der Gutschein-Seiten, siehe rider-voucher-keep.tsx): der Code
+ *    zum Vorzeigen ist dann auch ohne Netz da, ohne dass man ihn vorher
+ *    geoeffnet haben muss.
  *  - Web-Push anzeigen, Klick oeffnet die passende Seite, abgelaufene Abos
  *    werden still erneuert.
  *
@@ -37,7 +41,7 @@
  * bindet die App per Skew Protection an das alte Deployment, das dann an
  * der neuen Datenbank scheitert (20.11.2026, Awards mit ALL_TIME).
  */
-const VERSION = "2026-12-08-offline-app";
+const VERSION = "2026-12-08-gutscheine-lokal";
 const STATIC_CACHE = `emp-static-${VERSION}`;
 // Name muss zu RIDER_CACHE_PREFIX in src/lib/rider-local.ts passen (Abmelden loescht danach).
 const RIDER_CACHE = `emp-rider-${VERSION}`;
@@ -76,7 +80,11 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+  const data = event.data;
+  if (!data) return;
+  if (data.type === "SKIP_WAITING") self.skipWaiting();
+  // Offene Gutscheine vorab speichern, damit der Code auch ohne Netz da ist.
+  if (data.type === "RIDER_KEEP" && Array.isArray(data.urls)) keep(event, keepRiderPages(data.urls));
 });
 
 function isStaticAsset(url) {
@@ -186,6 +194,51 @@ async function storeRider(cacheKey, copy) {
   const cache = await caches.open(RIDER_CACHE);
   await cache.put(cacheKey, new Response(body, { status: 200, statusText: copy.statusText, headers }));
   await trimCache(cache, RIDER_MAX_ENTRIES);
+}
+
+/** So viele Seiten nimmt eine Nachricht RIDER_KEEP hoechstens an. */
+const RIDER_KEEP_MAX = 12;
+
+/**
+ * Adresse, die die App vorab speichern darf: nur die Seite eines einzelnen
+ * Gutscheins derselben Herkunft (/app/<token>/gutscheine/<nr>, auch in der
+ * Familienansicht /als/<token>). Alles andere: null.
+ */
+function riderKeepUrl(raw) {
+  let url;
+  try {
+    url = new URL(String(raw), self.location.origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== self.location.origin || url.search || url.hash) return null;
+  if (!riderCacheToken(url.pathname)) return null;
+  if (!/^\/(?:app|beach)\/[^/]+(?:\/als\/[^/]+)?\/gutscheine\/\d+$/.test(url.pathname)) return null;
+  return url.toString();
+}
+
+/**
+ * Holt die genannten Gutschein-Seiten und legt sie in den lokalen Cache, wenn
+ * dort keine oder nur eine aeltere Kopie liegt. Laeuft still: ohne Netz oder
+ * ohne Anmeldung passiert nichts.
+ */
+async function keepRiderPages(urls) {
+  const cache = await caches.open(RIDER_CACHE);
+  for (const raw of urls.slice(0, RIDER_KEEP_MAX)) {
+    const cacheKey = riderKeepUrl(raw);
+    if (!cacheKey) continue;
+    try {
+      const cached = await cache.match(cacheKey);
+      const age = cached ? Date.now() - Number(cached.headers.get(CACHED_AT) || 0) : Infinity;
+      if (age < RIDER_REFRESH_MS) continue;
+      const res = await fetch(cacheKey, { credentials: "same-origin", headers: { Accept: "text/html" } });
+      if (isSignedOut(res)) return;
+      if (res.status === 200 && !res.redirected) await storeRider(cacheKey, res);
+    } catch {
+      // Ohne Netz: beim naechsten Oeffnen der App noch einmal.
+      return;
+    }
+  }
 }
 
 function riderNavigation(event, token) {

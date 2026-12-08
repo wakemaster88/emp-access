@@ -22,7 +22,7 @@ import {
   type DayStat,
   type MilestoneRule,
 } from "./gamification";
-import { challengeStandText } from "./rider-challenge-text";
+import { challengeGapText, challengeRankingText, challengeStandText } from "./rider-challenge-text";
 
 test("periodKey: Saison ist das Jahr, Monat ist Jahr-Monat", () => {
   assert.equal(periodKey("SEASON", "2027-06-14"), "2027");
@@ -361,7 +361,7 @@ test("cleanNickname", () => {
   assert.equal(cleanNickname("x".repeat(40))?.length, 20);
 });
 
-import { challengePhase, challengeValue, offerVisible, rankStandings } from "./gamification";
+import { challengePhase, challengeValue, offerVisible, rankStandings, winningGap } from "./gamification";
 
 test("challengePhase: Start- und Endtag zählen mit", () => {
   const c = { startYmd: "2027-06-01", endYmd: "2027-06-30" };
@@ -420,7 +420,7 @@ test("offerVisible beachtet Schalter und Zeitraum", () => {
   assert.equal(offerVisible({ active: true, fromYmd: null, toYmd: "2027-05-31" }, "2027-06-01"), false);
 });
 
-import { aheadOfPercent, seasonRecap } from "./gamification";
+import { aheadOfPercent, aheadOfText, seasonRecap } from "./gamification";
 
 test("seasonRecap: stärkster Monat, Lieblingstag, Serie und bester Tag", () => {
   const recap = seasonRecap([
@@ -512,4 +512,50 @@ test("startScanWhere: heutige Start-Geräte ganz, frühere nur bis zum Stichtag"
   assert.deepEqual(startScanWhere([{ id: 6, countsAsStart: false, legacyStartsUntil: until }]), {
     OR: [{ deviceId: 6, scanTime: { lt: until } }],
   });
+});
+
+test("winningGap: Abstand bis zu einem Gewinnplatz, passend zu rankStandings", () => {
+  // Top 3 bei 59, 41, 38: mit 38 steht man gleichauf auf Platz 3 und gewinnt mit.
+  assert.equal(winningGap([59, 41, 38, 30, 24], 3, 12), 26);
+  assert.equal(winningGap([59, 41, 38, 30, 24], 3, 38), 0);
+  assert.equal(winningGap([59, 41, 38, 30, 24], 3, 60), 0);
+  // Gegenprobe mit der Rangliste: genau mit dem Abstand ist man Gewinner, mit einem weniger nicht.
+  for (const [others, top, mine] of [[[59, 41, 38, 30, 24], 3, 12], [[5, 5, 5, 5], 2, 1], [[9], 1, 0], [[7, 7, 3], 1, 2]] as Array<[number[], number, number]>) {
+    const gap = winningGap(others, top, mine);
+    const rank = (value: number) =>
+      rankStandings([...others.map((v, i) => ({ key: `o${i}`, value: v })), { key: "me", value }], top).find((s) => s.key === "me");
+    assert.equal(rank(mine + gap)?.winner, true, `${others} top ${top}`);
+    if (gap > 0) assert.notEqual(rank(mine + gap - 1)?.winner, true, `${others} top ${top}`);
+  }
+  // Weniger Teilnehmer als Gewinnplätze: ein Start genügt.
+  assert.equal(winningGap([4], 3, 0), 1);
+  assert.equal(winningGap([], 3, 0), 1);
+  assert.equal(winningGap([0, 0], 1, 2), 0);
+  // Ohne Gewinnplätze gibt es keinen Abstand.
+  assert.equal(winningGap([4], 0, 0), 0);
+});
+
+test("challengeRankingText und challengeGapText: eigener Stand und Abstand nach vorn", () => {
+  const c = { kind: "TOP_X" as const, metric: "STARTS" as const, phase: "running" as const, topCount: 3, value: 7, rank: 9, participants: 12, gap: 13 };
+  assert.equal(challengeRankingText(c), "Du bist auf Platz 9 von 12 · 7 Starts");
+  assert.equal(challengeRankingText(c, "Jonas"), "Jonas ist auf Platz 9 von 12 · 7 Starts");
+  assert.equal(challengeRankingText({ ...c, rank: null, value: 0 }), "Du bist noch nicht dabei");
+  assert.equal(challengeGapText(c), "Noch 13 Starts bis zum Gewinnplatz");
+  assert.equal(challengeGapText({ ...c, gap: 1 }), "Noch 1 Start bis zum Gewinnplatz");
+  assert.equal(challengeGapText({ ...c, topCount: 1 }), "Noch 13 Starts bis Platz 1");
+  assert.equal(challengeGapText({ ...c, gap: 0, rank: 2 }), "Du liegst auf einem Gewinnplatz");
+  assert.equal(challengeGapText({ ...c, gap: 0, rank: 1, topCount: 1 }, "Jonas"), "Jonas liegt vorn");
+  // Beendet: kein Abstand mehr; wer nicht dabei war, sieht die Zahl der Teilnehmer.
+  assert.equal(challengeGapText({ ...c, phase: "ended", gap: null }), null);
+  assert.equal(challengeGapText({ ...c, phase: "ended", gap: null, rank: null }), "12 Fahrer dabei");
+  assert.equal(challengeGapText({ ...c, phase: "ended", gap: null, rank: null, participants: 0 }), null);
+  // Nur Ranglisten haben einen Abstand.
+  assert.equal(challengeGapText({ ...c, kind: "TASK" }), null);
+});
+
+test("aheadOfText: unter 50 % nichts, ganz vorn ohne Prozent", () => {
+  assert.equal(aheadOfText(null, "Abo-Fahrer"), null);
+  assert.equal(aheadOfText(49, "Abo-Fahrer"), null);
+  assert.equal(aheadOfText(72, "Abo-Fahrer"), "Damit warst du öfter da als 72 % der Abo-Fahrer.");
+  assert.equal(aheadOfText(100, "Beach-Abo-Kunden"), "Niemand war öfter da als du.");
 });

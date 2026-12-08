@@ -123,6 +123,7 @@ export default async function RiderOpeningCalendar({
           <div className="rd-label" style={{ marginTop: 4 }}>
             {schedule.name} · {month.key === today.slice(0, 7) ? "ab heute" : month.title}
           </div>
+          {month.todayText && <p className="rd-soft" style={{ margin: 0 }}>{month.todayText}</p>}
           {month.list.length === 0 ? (
             <div className="rd-card rd-muted">
               {month.key < today.slice(0, 7) ? `Im ${month.title} war nicht geöffnet.` : `Im ${month.title} ist kein Tag mehr geplant.`}

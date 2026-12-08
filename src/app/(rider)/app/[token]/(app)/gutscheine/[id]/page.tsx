@@ -29,7 +29,7 @@ export default async function RiderVoucher({ params }: { params: Promise<{ token
       <div className="rd-card rd-center" style={{ padding: "24px 20px", gap: 12 }}>
         {voucher.award && <AwardBadge award={voucher.award} size={92} />}
         {voucher.source && <div className="rd-label">{voucher.source}</div>}
-        <h1 className="rd-display" style={{ fontSize: 36 }}>{voucher.label}</h1>
+        <h1 className="rd-display" style={{ fontSize: "2.25rem" }}>{voucher.label}</h1>
         {svg && (
           <div className="rd-qr" role="img" aria-label={`QR-Code des Gutscheins ${voucher.code}`} dangerouslySetInnerHTML={{ __html: svg }} />
         )}
