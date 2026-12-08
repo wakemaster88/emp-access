@@ -18,6 +18,7 @@ import {
   tierRank, tileSpans, voucherHeadline, type AwardCategory, type AwardIcon, type AwardShape,
 } from "./awards";
 import { berlinYmd } from "./berlin-day";
+import { APP_ACCOUNT_DELETE, riderLinks, type RiderLink } from "./rider-account-text";
 import { BEACH_LABEL } from "./beach-occupancy-labels";
 import type { BeachOccupancy } from "./beach-occupancy";
 import {
@@ -1082,6 +1083,30 @@ export interface NativeProfile {
   } | null;
   security: { hasPassword: boolean; passkeys: number } | null;
   note: string | null;
+  /** „Rechtliches und Hilfe“: Hilfe (Mail oder Website), Datenschutz, Impressum. */
+  links: RiderLink[];
+  /**
+   * „App-Konto löschen“ (nur im eigenen Profil): die Sätze dazu und ob das
+   * Passwort verlangt wird. Gelöscht wird über
+   * `POST /api/rider/<token>/auth/delete-account` mit `{ confirm: true, password? }`.
+   */
+  deleteAccount: {
+    title: string;
+    question: string;
+    intro: string;
+    deletesTitle: string;
+    deletes: string[];
+    keepsTitle: string;
+    keeps: string[];
+    /** Hinweis für Erwachsene einer Familie, sonst null. */
+    familyNote: string | null;
+    after: string;
+    passwordLabel: string;
+    confirmLabel: string;
+    cancelLabel: string;
+    doneText: string;
+    needsPassword: boolean;
+  } | null;
 }
 
 /** Familie im Profil, mit denselben Regeln wie `RiderFamily` der Web-App. */
@@ -1130,6 +1155,8 @@ export function nativeProfile(input: {
   auth: { id: number; passwordHash: string | null; passkeyCount: number; familyId: number | null; familyAdult: boolean } | null;
   members: FamilyMember[];
   childOfFamily: boolean;
+  /** Ziel für „Hilfe“ (`riderHelpUrl`). */
+  helpUrl: string;
   now: Date;
 }): NativeProfile {
   const { rider, relation, person, auth, now } = input;
@@ -1173,6 +1200,26 @@ export function nativeProfile(input: {
     family: self && auth ? nativeFamily(input.members, auth.id, input.childOfFamily) : null,
     security: self && auth ? { hasPassword: auth.passwordHash != null, passkeys: auth.passkeyCount } : null,
     note: relation === "manage" ? `Entfernen kannst du ${member?.name ?? "dein Kind"} in deinem eigenen Profil unter Familie.` : null,
+    links: riderLinks(input.helpUrl),
+    deleteAccount:
+      self && auth
+        ? {
+            title: APP_ACCOUNT_DELETE.title,
+            question: APP_ACCOUNT_DELETE.question,
+            intro: APP_ACCOUNT_DELETE.intro,
+            deletesTitle: APP_ACCOUNT_DELETE.deletesTitle,
+            deletes: [...APP_ACCOUNT_DELETE.deletes],
+            keepsTitle: APP_ACCOUNT_DELETE.keepsTitle,
+            keeps: [...APP_ACCOUNT_DELETE.keeps],
+            familyNote: auth.familyId != null && auth.familyAdult ? APP_ACCOUNT_DELETE.familyNote : null,
+            after: APP_ACCOUNT_DELETE.after,
+            passwordLabel: APP_ACCOUNT_DELETE.passwordLabel,
+            confirmLabel: APP_ACCOUNT_DELETE.confirm,
+            cancelLabel: APP_ACCOUNT_DELETE.cancel,
+            doneText: APP_ACCOUNT_DELETE.done,
+            needsPassword: auth.passwordHash != null,
+          }
+        : null,
   };
 }
 

@@ -10,6 +10,9 @@ import { berlinYmd } from "./berlin-day";
  */
 export const RIDER_LOCATION = "Tuttenbrocksee";
 
+/** Website der Anlage; dort liegen Datenschutzerklärung und Impressum. */
+export const RIDER_WEBSITE = "https://www.tuttenbrocksee.com";
+
 export const ANNY_WIDGET = {
   script: "https://cdn.anny.co/widget/annyComponents.umd.latest.min.js",
   baseUrl: "https://anny.co",

@@ -199,6 +199,8 @@ const CHALLENGES: RiderChallenge[] = [
   },
 ];
 
+const HELP_URL = "mailto:hilfe@example.com?subject=Ride%20Pass";
+
 const MEMBERS = [
   { profileId: 12, token: "token-mara-0123456789ab", name: "Mara", adult: true, hasLogin: true, customerId: 5 },
   { profileId: 13, token: "token-jonas-0123456789a", name: "Jonas", adult: false, hasLogin: false, customerId: 5 },
@@ -341,7 +343,7 @@ test("nativeProfile: eigenes Profil, Kind und Partner", () => {
   };
   const auth = { id: 12, passwordHash: "x", passkeyCount: 1, familyId: 3, familyAdult: true };
   const own = nativeProfile({
-    token: MEMBERS[0].token, rider: RIDER, relation: "self", person, auth, members: MEMBERS, childOfFamily: false, now: NOW,
+    token: MEMBERS[0].token, rider: RIDER, relation: "self", person, auth, members: MEMBERS, childOfFamily: false, helpUrl: HELP_URL, now: NOW,
   });
   assert.equal(own.person.editable, true);
   assert.equal(own.person.managed, false);
@@ -354,7 +356,7 @@ test("nativeProfile: eigenes Profil, Kind und Partner", () => {
   assert.equal(own.family?.canLeave, false);
   assert.equal(own.family?.leaveNote, null);
   const mixed = nativeProfile({
-    token: MEMBERS[0].token, rider: RIDER, relation: "self", person, auth, childOfFamily: false, now: NOW,
+    token: MEMBERS[0].token, rider: RIDER, relation: "self", person, auth, childOfFamily: false, helpUrl: HELP_URL, now: NOW,
     members: [
       ...MEMBERS,
       { profileId: 14, token: "token-timo-0123456789ab", name: "Timo", adult: true, hasLogin: true, customerId: 9 },
@@ -369,7 +371,7 @@ test("nativeProfile: eigenes Profil, Kind und Partner", () => {
 
   const child = nativeProfile({
     token: MEMBERS[1].token, rider: { ...RIDER, firstName: "Jonas", nickname: null }, relation: "manage",
-    person: { ...person, firstName: "Jonas", email: null }, auth: null, members: MEMBERS, childOfFamily: false, now: NOW,
+    person: { ...person, firstName: "Jonas", email: null }, auth: null, members: MEMBERS, childOfFamily: false, helpUrl: HELP_URL, now: NOW,
   });
   assert.equal(child.person.managed, true);
   assert.equal(child.subtitle, "Du verwaltest dieses Profil");
@@ -377,10 +379,23 @@ test("nativeProfile: eigenes Profil, Kind und Partner", () => {
   assert.equal(child.kasseCode, false);
 
   const partner = nativeProfile({
-    token: MEMBERS[1].token, rider: RIDER, relation: "view", person, auth: null, members: MEMBERS, childOfFamily: false, now: NOW,
+    token: MEMBERS[1].token, rider: RIDER, relation: "view", person, auth: null, members: MEMBERS, childOfFamily: false, helpUrl: HELP_URL, now: NOW,
   });
   assert.equal(partner.person.editable, false);
   assert.equal(partner.canEditNickname, false);
+
+  // Rechtliches und Hilfe stehen in jedem Profil, „App-Konto löschen“ nur im eigenen.
+  assert.deepEqual(own.links.map((l) => l.id), ["help", "privacy", "imprint"]);
+  assert.equal(own.links[0].url, HELP_URL);
+  assert.equal(own.deleteAccount?.needsPassword, true);
+  assert.ok(own.deleteAccount?.familyNote, "Erwachsene einer Familie lesen den Hinweis zu den Kindern");
+  assert.equal(nativeProfile({
+    token: MEMBERS[0].token, rider: RIDER, relation: "self", person, auth: { ...auth, passwordHash: null, familyId: null, familyAdult: false },
+    members: [], childOfFamily: false, helpUrl: HELP_URL, now: NOW,
+  }).deleteAccount?.familyNote, null);
+  assert.equal(child.deleteAccount, null);
+  assert.equal(partner.deleteAccount, null);
+  assert.equal(child.links.length, 3);
 });
 
 test("nativeRecap: Saison in Zahlen", () => {

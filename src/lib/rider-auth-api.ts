@@ -8,7 +8,7 @@ import { findRiderAuthProfile, type RiderAuthProfile } from "./rider-auth";
  * hier je (Link, IP), damit Anfragen von fremden Anschlüssen die Person selbst
  * nicht ausbremsen; je IP gilt eine höhere Grenze (Gast-WLAN am Gelände).
  */
-const PASSWORD_SCOPES = new Set(["login", "password"]);
+const PASSWORD_SCOPES = new Set(["login", "password", "delete-account"]);
 
 /**
  * Gemeinsamer Einstieg der Anmelde-Schnittstellen: bremst je IP und je Link

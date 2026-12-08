@@ -4,6 +4,7 @@ import { RiderMailLink } from "@/components/rider/rider-mail-link";
 import { RiderPasskeyLogin } from "@/components/rider/rider-auth";
 import { AWARD_DEFAULTS, BEACH_AWARD_DEFAULTS, type AwardDefault } from "@/lib/awards";
 import { RIDER_LOCATION } from "@/lib/rider-shop";
+import { RIDER_LEGAL } from "@/lib/rider-account-text";
 import { RiderLinkExpired } from "@/components/rider/rider-link-expired";
 import { Suspense } from "react";
 import { riderAppKind } from "@/lib/rider-base";
@@ -102,6 +103,11 @@ export default async function RiderLoginPage() {
       <p className="rd-muted rd-wl-foot">
         Noch kein Abo? Die App geht auch ohne. An der Kasse bekommst du deinen persönlichen Link auch als QR-Code.
       </p>
+
+      <nav className="rd-legal" aria-label="Rechtliches">
+        <a href={RIDER_LEGAL.privacy} target="_blank" rel="noopener noreferrer">Datenschutz</a>
+        <a href={RIDER_LEGAL.imprint} target="_blank" rel="noopener noreferrer">Impressum</a>
+      </nav>
     </main>
   );
 }
