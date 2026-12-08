@@ -112,8 +112,35 @@ pages "30-challenges" 5      -RidePassDemoScreen challenges
 shot  "40-gutscheine"        -RidePassDemoScreen vouchers
 shot  "41-gutschein"         -RidePassDemoScreen voucher -RidePassDemoId 71
 pages "50-profil" 5          -RidePassDemoScreen profile
+shot  "51-konto-loeschen"    -RidePassDemoScreen profile-delete -RidePassDemoScroll 1
 pages "60-zeiten" 3          -RidePassDemoScreen times
 pages "61-rueckblick" 2      -RidePassDemoScreen recap
+
+# Dieselben Seiten mit großer Schrift: Die App wächst mit der Textgröße von
+# iOS („Dynamic Type“). Zwei Stufen: die größte normale und die größte, bis
+# zu der die App mitgeht. Kann der Simulator die Größe nicht setzen, entfallen
+# diese Bilder.
+large() {
+  local size="$1" tag="$2"
+  if ! xcrun simctl ui "$UDID" content_size "$size" >/dev/null 2>&1; then
+    echo "Textgröße $size lässt sich in diesem Simulator nicht setzen, Bilder dazu entfallen."
+    return 0
+  fi
+  shot  "$tag-willkommen"    -RidePassDemoScreen welcome
+  pages "$tag-start" 3       -RidePassDemoScreen start
+  shot  "$tag-freigeschaltet" -RidePassDemoScreen unlock
+  shot  "$tag-awards"        -RidePassDemoScreen awards
+  shot  "$tag-award"         -RidePassDemoScreen award -RidePassDemoId 4 -RidePassDemoScroll 1
+  pages "$tag-challenges" 2  -RidePassDemoScreen challenges
+  shot  "$tag-gutscheine"    -RidePassDemoScreen vouchers
+  shot  "$tag-gutschein"     -RidePassDemoScreen voucher -RidePassDemoId 71
+  pages "$tag-profil" 2      -RidePassDemoScreen profile
+  shot  "$tag-konto-loeschen" -RidePassDemoScreen profile-delete -RidePassDemoScroll 1
+  shot  "$tag-zeiten"        -RidePassDemoScreen times
+}
+large extra-extra-extra-large "70-gross"
+large accessibility-extra-large "80-sehr-gross"
+xcrun simctl ui "$UDID" content_size large >/dev/null 2>&1 || true
 
 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
 

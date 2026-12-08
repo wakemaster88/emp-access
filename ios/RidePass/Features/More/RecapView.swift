@@ -28,7 +28,7 @@ struct RecapView: View {
     @ViewBuilder private func content(_ recap: Recap) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(recap.eyebrow)
-                .font(.system(size: 12, weight: .semibold))
+                .appFont(12, .semibold)
                 .tracking(1)
                 .textCase(.uppercase)
                 .foregroundStyle(Color.white.opacity(0.85))
@@ -42,7 +42,7 @@ struct RecapView: View {
                 .foregroundStyle(Color.white)
             ForEach(recap.lines, id: \.self) { line in
                 Text(line)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(Color.white.opacity(0.9))
                     .padding(.top, 2)
             }
@@ -55,34 +55,22 @@ struct RecapView: View {
         if let empty = recap.emptyText {
             Card {
                 Text(empty)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
         } else {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(recap.stats, id: \.self) { stat in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(stat.value)
-                            .displayStyle(stat.word ? 28 : 40, heavy: true)
-                            .foregroundStyle(palette.accent)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Text(stat.title)
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(palette.text)
-                        if let note = stat.note {
-                            Text(note)
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.muted)
-                        }
+            // Zwei Spalten; bleibt eine Kachel übrig, geht sie über die ganze Breite.
+            let stats = recap.stats
+            let paired = stats.count % 2 == 0 ? stats : Array(stats.dropLast())
+            if !paired.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    ForEach(paired, id: \.self) { stat in
+                        statTile(stat)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-                    .padding(12)
-                    .background(palette.card)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.line, lineWidth: 1))
-                    .accessibilityElement(children: .combine)
                 }
+            }
+            if stats.count % 2 == 1, let last = stats.last {
+                statTile(last)
             }
         }
         if let level = recap.level {
@@ -93,7 +81,7 @@ struct RecapView: View {
                     .foregroundStyle(palette.text)
                 if let next = level.nextText {
                     Text(next)
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -110,6 +98,30 @@ struct RecapView: View {
             }
             .buttonStyle(.appGhost)
         }
+    }
+
+    private func statTile(_ stat: Recap.Stat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(stat.value)
+                .displayStyle(stat.word ? 28 : 40, heavy: true)
+                .foregroundStyle(palette.accent)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(stat.title)
+                .appFont(14, .bold)
+                .foregroundStyle(palette.text)
+            if let note = stat.note {
+                Text(note)
+                    .appFont(12)
+                    .foregroundStyle(palette.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .padding(12)
+        .background(palette.card)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.line, lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 
     private func show(_ target: Int?) {

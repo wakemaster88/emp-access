@@ -8,6 +8,7 @@ struct Palette {
     let bg: Color
     let card: Color
     let line: Color
+    /// Rahmen von Feldern und Tasten: mindestens 3:1 zum Grund, wie in der Web-App.
     let lineStrong: Color
     let text: Color
     let soft: Color
@@ -27,7 +28,7 @@ struct Palette {
         bg: Color(hex: 0x0B1214),
         card: Color(hex: 0x121A1C),
         line: Color(hex: 0x24373A),
-        lineStrong: Color(hex: 0x36555A),
+        lineStrong: Color(hex: 0x4A7077),
         text: Color(hex: 0xF3F7F7),
         soft: Color(hex: 0xC5D2D3),
         muted: Color(hex: 0xA0B3B5),
@@ -47,7 +48,7 @@ struct Palette {
         bg: Color(hex: 0x0B1214),
         card: Color(hex: 0x121A1C),
         line: Color(hex: 0x24373A),
-        lineStrong: Color(hex: 0x36555A),
+        lineStrong: Color(hex: 0x4A7077),
         text: Color(hex: 0xF3F7F7),
         soft: Color(hex: 0xC5D2D3),
         muted: Color(hex: 0xA0B3B5),
@@ -104,17 +105,49 @@ enum AppFont {
         }
     }
 
-    /// Kursive Versalschrift für Überschriften und große Zahlen.
+    /// Kursive Versalschrift für Überschriften und große Zahlen. Wächst mit der
+    /// Textgröße von iOS, aber sanfter als der Fließtext (wie die Titel von iOS),
+    /// damit große Überschriften nicht aus der Seite laufen.
     static func display(_ size: CGFloat, heavy: Bool = false) -> Font {
         let name = heavy ? displayName : displayBoldName
         if UIFont(name: name, size: size) != nil {
-            return Font.custom(name, size: size)
+            return Font.custom(name, size: size, relativeTo: .title)
         }
         return Font.system(size: size, weight: heavy ? .heavy : .bold).width(.condensed).italic()
+    }
+
+    /// Größte Textgröße, bis zu der die Seiten mitwachsen (rund das Doppelte).
+    /// Darüber bleibt die App bei dieser Stufe, damit nichts abgeschnitten wird.
+    static let largestTextSize = DynamicTypeSize.accessibility2
+}
+
+/// Schrift mit Ausgangsgröße in Punkt, die mit der Textgröße von iOS wächst
+/// („Dynamic Type“). Die Größen entsprechen bei normaler Einstellung denen der
+/// Web-App.
+private struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design))
     }
 }
 
 extension View {
+    /// Schrift der App: Größe in Punkt bei normaler Einstellung, wächst mit
+    /// der Textgröße von iOS. Nichts unter 12 Punkt; feste Größen bleiben nur
+    /// in den Abzeichen und im Raster des Kalenders.
+    func appFont(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design))
+    }
+
     /// Überschrift in der Versalschrift der App.
     func displayStyle(_ size: CGFloat, heavy: Bool = false) -> some View {
         self.font(AppFont.display(size, heavy: heavy))
@@ -123,8 +156,8 @@ extension View {
 
     /// Kleine Zeile über einem Abschnitt (Versalien, gesperrt).
     func eyebrowStyle(_ color: Color) -> some View {
-        self.font(.system(size: 11, weight: .semibold))
-            .tracking(1.1)
+        self.appFont(12, .semibold)
+            .tracking(1.0)
             .textCase(.uppercase)
             .foregroundStyle(color)
     }

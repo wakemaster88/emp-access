@@ -28,6 +28,7 @@ struct MainView: View {
                 .environment(model)
                 .environment(\.palette, palette)
                 .preferredColorScheme(.dark)
+                .dynamicTypeSize(...AppFont.largestTextSize)
         }
     }
 
@@ -145,13 +146,13 @@ struct ViewingBanner: View {
         if model.isViewingOther, let name = model.home?.viewingName, let own = model.session?.token {
             HStack(spacing: 10) {
                 Text("Du siehst **\(name)**")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.text)
                 Spacer(minLength: 8)
                 Button("Zurück zu mir") {
                     Task { await model.switchPerson(to: own) }
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .appFont(14, .semibold)
                 .foregroundStyle(palette.link)
             }
             .padding(.horizontal, 12)
@@ -172,7 +173,7 @@ struct LoadingState: View {
         VStack(spacing: 14) {
             if let error {
                 Text(error)
-                    .font(.system(size: 15))
+                    .appFont(15)
                     .foregroundStyle(palette.soft)
                     .multilineTextAlignment(.center)
                 Button("Nochmal versuchen") {
@@ -200,7 +201,7 @@ struct SectionHeader<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing()
                 .buttonStyle(.plain)
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundStyle(palette.link)
         }
         .padding(.top, 6)

@@ -36,6 +36,18 @@ noch fehlt, steht in `ios/README.md`.
   meldet man sich an, indem man den Link aus der Mail in die App einfügt.
 - Noch nicht nativ: Passkey im Profil einrichten, Beitritt über einen
   Familien-Einladungslink, Push. Dafür bleibt die Web-App.
+- Aus dem UI/UX-Check (08.12.2026, Einzelheiten in `ios/README.md`):
+  Schrift über `.appFont(…)`, wächst mit der Textgröße von iOS bis
+  `AppFont.largestTextSize`, nichts unter 12 Punkt; Tippflächen mindestens
+  44 Punkt; die Reihe im Award beginnt beim gezeigten Award; Challenges mit
+  eigenem Platz, Abstand nach vorn (`gapText`) und eigener Zeile weiter hinten
+  (`apart`); Gutscheine mit Ablauf-Hinweis (`expiresSoon`, `validityLine`,
+  `vouchersSoonText`); „Heute geschlossen …“ unter dem Kalender (`todayText`);
+  Code-Seiten stellen den Bildschirm hell (`keepAwake(bright:)`); Haptik beim
+  Freischalten, Abstimmen, Schalten und Einlösen (`Haptics`); am Ende des
+  Profils „Rechtliches und Hilfe“ und „App-Konto löschen“
+  (`ProfileAccount.swift`, Daten aus `native/profile`). Die Bilder der Seiten
+  entstehen im Pull Request auch mit großer Schrift.
 
 ## Native iOS-App der Kunden-App, Teil 1: Schnittstelle (08.12.2026)
 

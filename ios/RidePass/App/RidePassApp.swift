@@ -19,6 +19,7 @@ struct RidePassApp: App {
                 .environment(\.palette, model.palette)
                 .preferredColorScheme(.dark)
                 .tint(model.palette.accent)
+                .dynamicTypeSize(...AppFont.largestTextSize)
                 .task { await model.start() }
                 .onOpenURL { url in
                     open(url)
@@ -104,7 +105,7 @@ struct NoticeBanner: View {
         Group {
             if let notice = model.notice {
                 Text(notice)
-                    .font(.system(size: 14, weight: .medium))
+                    .appFont(14, .medium)
                     .foregroundStyle(palette.text)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)

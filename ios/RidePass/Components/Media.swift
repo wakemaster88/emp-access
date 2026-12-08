@@ -221,17 +221,75 @@ struct CameraPicker: UIViewControllerRepresentable {
     }
 }
 
-/// Bildschirm wach halten, solange ein Code gezeigt wird.
+/// Bildschirm wach halten, solange ein Code gezeigt wird. Mit `bright` wird er
+/// dabei ganz hell, damit der Scanner an der Kasse den Code sicher liest; beim
+/// Verlassen der Seite oder der App kommt die vorige Helligkeit zurück.
 struct KeepAwake: ViewModifier {
+    var bright = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var before: CGFloat?
+
     func body(content: Content) -> some View {
         content
-            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+            .onAppear {
+                UIApplication.shared.isIdleTimerDisabled = true
+                raise()
+            }
+            .onDisappear {
+                UIApplication.shared.isIdleTimerDisabled = false
+                restore()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    raise()
+                } else {
+                    restore()
+                }
+            }
+    }
+
+    private var screen: UIScreen? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
+    }
+
+    private func raise() {
+        guard bright, before == nil, let screen else { return }
+        before = screen.brightness
+        screen.brightness = 1
+    }
+
+    private func restore() {
+        guard let before, let screen else { return }
+        screen.brightness = before
+        self.before = nil
     }
 }
 
 extension View {
-    func keepAwake() -> some View {
-        modifier(KeepAwake())
+    func keepAwake(bright: Bool = false) -> some View {
+        modifier(KeepAwake(bright: bright))
+    }
+}
+
+/// Kurze spürbare Rückmeldung des Geräts (Haptik): beim Freischalten eines
+/// Awards, nach einer Stimme, beim Schalten eines Skills und wenn die Kasse
+/// einen Gutschein einlöst. iOS lässt sie aus, wenn das Gerät sie abgeschaltet hat.
+enum Haptics {
+    static func success() {
+        Task { @MainActor in
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+    }
+
+    static func failure() {
+        Task { @MainActor in
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+        }
+    }
+
+    static func tap() {
+        Task { @MainActor in
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
     }
 }

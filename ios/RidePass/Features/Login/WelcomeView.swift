@@ -57,14 +57,14 @@ struct WelcomeView: View {
                     ForEach(Self.perks) { perk in
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: perk.icon)
-                                .font(.system(size: 17, weight: .semibold))
+                                .appFont(17, .semibold)
                                 .foregroundStyle(palette.accent)
                                 .frame(width: 36, height: 36)
                                 .background(palette.accentBg)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(perk.title).font(.system(size: 15, weight: .bold)).foregroundStyle(palette.text)
-                                Text(perk.text).font(.system(size: 14)).foregroundStyle(palette.muted)
+                                Text(perk.title).appFont(15, .bold).foregroundStyle(palette.text)
+                                Text(perk.text).appFont(14).foregroundStyle(palette.muted)
                             }
                         }
                     }
@@ -87,12 +87,13 @@ struct WelcomeView: View {
                     Button(showPaste ? "Link einfügen ausblenden" : "Ich habe schon einen Link") {
                         withAnimation { showPaste.toggle() }
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(14, .semibold)
                     .foregroundStyle(palette.link)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     if showPaste && !sent {
                         PasteLinkCard()
                     }
+                    LegalFooter()
                 }
                 .padding(.horizontal, 16)
             }
@@ -109,7 +110,7 @@ struct WelcomeView: View {
                 .displayStyle(52, heavy: true)
                 .foregroundStyle(.white)
             Text("Starts sammeln, Awards holen, Gutscheine einlösen.")
-                .font(.system(size: 15))
+                .appFont(15)
                 .foregroundStyle(.white.opacity(0.88))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,11 +125,11 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Los geht’s").displayStyle(23).foregroundStyle(palette.text)
                 Text("Kein Passwort nötig: Wir schicken dir einen Link, mit dem du direkt drin bist.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("E-Mail-Adresse").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.soft)
+                Text("E-Mail-Adresse").appFont(13, .semibold).foregroundStyle(palette.soft)
                 TextField("", text: $email, prompt: Text("name@beispiel.de").foregroundStyle(palette.muted.opacity(0.7)))
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
@@ -138,7 +139,7 @@ struct WelcomeView: View {
                     .onSubmit { send() }
                     .appField()
                 Text("Am besten die, mit der du dein Abo oder Ticket gebucht hast.")
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             if let error {
@@ -156,11 +157,11 @@ struct WelcomeView: View {
         Card(spacing: 12) {
             Text("Schau in dein Postfach").displayStyle(23).foregroundStyle(palette.text)
             Text("Wenn es zu \(email) einen Zugang gibt oder du dich neu anmeldest, ist der Link gleich da. Tippe ihn auf diesem iPhone an oder kopiere ihn und füge ihn hier ein.")
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.soft)
             PasteLinkField()
             Text("Nichts da? Schau im Spam-Ordner nach.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
             Button("Andere Adresse eingeben") {
                 sent = false
@@ -215,9 +216,9 @@ struct HeroLine: View {
                 .fill(palette.accent)
                 .frame(width: 28, height: 6)
             Image(systemName: "mappin.and.ellipse")
-                .font(.system(size: 11, weight: .bold))
+                .appFont(12, .bold)
             Text(text)
-                .font(.system(size: 11, weight: .bold))
+                .appFont(12, .bold)
                 .tracking(1.3)
                 .textCase(.uppercase)
         }
@@ -231,9 +232,9 @@ struct PasteLinkCard: View {
 
     var body: some View {
         Card(spacing: 10) {
-            Text("Link einfügen").font(.system(size: 15, weight: .bold)).foregroundStyle(palette.text)
+            Text("Link einfügen").appFont(15, .bold).foregroundStyle(palette.text)
             Text("Den Link aus der Anmelde-Mail oder deinen persönlichen Link zur App (aus der Einladung oder von der Kasse).")
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.muted)
             PasteLinkField()
         }

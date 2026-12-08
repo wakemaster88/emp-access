@@ -138,9 +138,15 @@ struct Voucher: Decodable, Identifiable, Hashable {
     let state: String
     let stateLabel: String
     let validity: String
+    /// Läuft in den nächsten 14 Tagen ab.
+    let expiresSoon: Bool?
+    /// Ganzer Satz zur Gültigkeit, z. B. „Gültig noch 9 Tage“.
+    let validityLine: String?
     let stateText: String
     let pastText: String?
     let award: AwardRef?
 
     var isOpen: Bool { state == "open" }
+    var soon: Bool { isOpen && expiresSoon == true }
+    var validityText: String { validityLine ?? "Gültig \(validity)" }
 }

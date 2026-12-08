@@ -18,11 +18,11 @@ struct AboCard: View {
             Card(spacing: 6) {
                 Text("Dein Abo").eyebrowStyle(palette.muted)
                 Text(abo.title)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 if let text = abo.text {
                     Text(text)
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(abo.kind == "paymentOpen" ? palette.soft : palette.muted)
                 }
             }
@@ -41,7 +41,7 @@ struct AboCard: View {
                 }
             }
             Text(abo.name ?? abo.title)
-                .font(.system(size: 16, weight: .bold))
+                .appFont(16, .bold)
                 .foregroundStyle(palette.text)
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 if let days = abo.daysLeft, days > 0 {
@@ -51,7 +51,7 @@ struct AboCard: View {
                 }
                 if let text = abo.daysText {
                     Text(text)
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(15, .semibold)
                         .foregroundStyle(palette.soft)
                 }
             }
@@ -68,14 +68,14 @@ struct AboCard: View {
                     Text(until)
                 }
             }
-            .font(.system(size: 12))
+            .appFont(12)
             .foregroundStyle(palette.muted)
             if !abo.areas.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("Gilt für").foregroundStyle(palette.muted)
                     Text(abo.areas.joined(separator: ", ")).foregroundStyle(palette.soft)
                 }
-                .font(.system(size: 13))
+                .appFont(13)
             }
             if let action = abo.action, home.isSelf {
                 NavigationLink(action, value: Route.abos)
@@ -87,11 +87,11 @@ struct AboCard: View {
     private var offer: some View {
         Card(spacing: 6) {
             Text(abo.title)
-                .font(.system(size: 16, weight: .bold))
+                .appFont(16, .bold)
                 .foregroundStyle(palette.text)
             if let text = abo.text {
                 Text(text)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
             if let action = abo.action, home.isSelf {
@@ -104,7 +104,7 @@ struct AboCard: View {
                     model.tab = .profile
                 } label: {
                     Text(hint)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -151,7 +151,7 @@ struct OccupancyBlock: View {
                 Text(occupancy.title).eyebrowStyle(palette.muted)
                 Spacer(minLength: 8)
                 Text(occupancy.standText)
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundStyle(palette.muted)
             }
             HStack(alignment: .firstTextBaseline) {
@@ -161,7 +161,7 @@ struct OccupancyBlock: View {
                 Spacer(minLength: 8)
                 if let side = occupancy.sideText {
                     Text(side)
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -170,7 +170,7 @@ struct OccupancyBlock: View {
             }
             if let note = occupancy.note {
                 Text(note)
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
         }
@@ -195,18 +195,18 @@ struct OpeningRow: View {
         NavigationLink(value: Route.times) {
             HStack(spacing: 10) {
                 Image(systemName: "clock")
-                    .font(.system(size: 15, weight: .semibold))
+                    .appFont(15, .semibold)
                     .foregroundStyle(opening.open ? palette.accentSoft : palette.muted)
                 Text(opening.text)
-                    .font(.system(size: 14, weight: .medium))
+                    .appFont(14, .medium)
                     .foregroundStyle(opening.open ? palette.text : palette.soft)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 HStack(spacing: 3) {
                     Text("Kalender")
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "chevron.right").appFont(12, .bold)
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundStyle(palette.link)
             }
             .padding(.horizontal, 12)
@@ -249,18 +249,18 @@ struct OfferCard: View {
         Card(spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(offer.title)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 Spacer(minLength: 8)
                 if let until = offer.untilText {
                     Text(until)
-                        .font(.system(size: 12))
+                        .appFont(12)
                         .foregroundStyle(palette.muted)
                 }
             }
             if let text = offer.text, !text.isEmpty {
                 Text(text)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
         }
@@ -293,13 +293,13 @@ struct ChallengeTeaser: View {
                     PillView(text: challenge.pill.text, tone: challenge.pill.tone)
                 }
                 Text(challenge.standText)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 if let task = challenge.task {
                     ProgressBar(percent: task.percent, height: 8)
                 }
                 Text(challenge.ruleText)
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
                     .multilineTextAlignment(.leading)
             }
@@ -321,11 +321,14 @@ struct VoucherTeasers: View {
         SectionHeader(title: "Gutscheine") {
             Button("alle ansehen") { model.tab = .vouchers }
         }
+        if let soonText = home.vouchersSoonText, !soonText.isEmpty {
+            SoonNote(text: soonText)
+        }
         if open.isEmpty {
             if !home.nextVoucherText.isEmpty {
                 Card {
                     Text(home.nextVoucherText)
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -338,18 +341,18 @@ struct VoucherTeasers: View {
                                 BadgeView(badge: award.badge, size: 44)
                             } else {
                                 Image(systemName: "gift.fill")
-                                    .font(.system(size: 20))
+                                    .appFont(20)
                                     .foregroundStyle(palette.accent)
                                     .frame(width: 44)
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(voucher.label)
-                                    .font(.system(size: 15, weight: .bold))
+                                    .appFont(15, .bold)
                                     .foregroundStyle(palette.text)
                                     .multilineTextAlignment(.leading)
-                                Text(voucher.validity)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(palette.muted)
+                                Text(voucher.validityText)
+                                    .appFont(12, voucher.soon ? .bold : .regular)
+                                    .foregroundStyle(voucher.soon ? palette.accent : palette.muted)
                             }
                             Spacer(minLength: 8)
                             SmallAction(text: "Zeigen")
@@ -387,7 +390,7 @@ struct AwardsTeaser: View {
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .bold))
+                                .appFont(13, .bold)
                                 .foregroundStyle(palette.muted)
                         }
                     }
@@ -428,13 +431,13 @@ struct NextAwardCard: View {
                             .foregroundStyle(palette.text)
                             .multilineTextAlignment(.leading)
                         Text(text)
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundStyle(palette.muted)
                             .multilineTextAlignment(.leading)
                         if award.countable {
                             ProgressBar(percent: award.percent, height: 8)
                             Text(award.progressText)
-                                .font(.system(size: 12, weight: .semibold))
+                                .appFont(12, .semibold)
                                 .foregroundStyle(palette.soft)
                         }
                     }
@@ -468,7 +471,7 @@ struct SeasonCard: View {
                     Spacer(minLength: 8)
                     if let next = season.nextText {
                         Text(next)
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundStyle(palette.muted)
                     }
                 }
@@ -477,7 +480,7 @@ struct SeasonCard: View {
                 ProgressBar(percent: percent, height: 8)
             }
             Text(season.summary)
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.soft)
         }
         .accessibilityElement(children: .combine)

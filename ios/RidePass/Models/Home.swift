@@ -43,6 +43,8 @@ struct Home: Decodable {
     let offers: [Offer]
     let challenge: Challenge?
     let vouchers: [Voucher]
+    /// Hinweis, wenn offene Gutscheine bald ablaufen.
+    let vouchersSoonText: String?
     let nextVoucherText: String
     let soonAwardIds: [Int]
     let awards: [Award]

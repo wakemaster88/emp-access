@@ -26,12 +26,23 @@ struct UnlockView: View {
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                 }
-                content(unlock, last: last)
-                    .id(unlock.awardId)
+                // Passt der Moment nicht auf den Bildschirm (große Textgröße, kleines
+                // Gerät), lässt er sich scrollen statt unten abgeschnitten zu sein.
+                ViewThatFits(in: .vertical) {
+                    content(unlock, last: last)
+                    ScrollView {
+                        content(unlock, last: last)
+                    }
+                }
+                .id(unlock.awardId)
             }
         }
         .onAppear {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.62)) { shown = true }
+            Haptics.success()
+        }
+        .onChange(of: index) { _, _ in
+            Haptics.success()
         }
     }
 
@@ -39,14 +50,14 @@ struct UnlockView: View {
         VStack(spacing: 14) {
             HStack {
                 Text("Award freigeschaltet")
-                    .font(.system(size: 12, weight: .semibold))
+                    .appFont(12, .semibold)
                     .tracking(1.2)
                     .textCase(.uppercase)
                     .foregroundStyle(palette.accent)
                 Spacer(minLength: 8)
                 if queue.count > 1 {
                     Text("\(index + 1) von \(queue.count)")
-                        .font(.system(size: 12, weight: .semibold))
+                        .appFont(12, .semibold)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -60,7 +71,7 @@ struct UnlockView: View {
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.6)
             Text(unlock.text)
-                .font(.system(size: 15))
+                .appFont(15)
                 .foregroundStyle(palette.soft)
                 .multilineTextAlignment(.center)
             stats
@@ -92,7 +103,7 @@ struct UnlockView: View {
                             .displayStyle(26)
                             .foregroundStyle(palette.text)
                         Text(item.label)
-                            .font(.system(size: 11))
+                            .appFont(12)
                             .foregroundStyle(palette.muted)
                             .multilineTextAlignment(.center)
                     }
@@ -106,17 +117,17 @@ struct UnlockView: View {
     private func reward(icon: String, label: String, title: String, note: String?) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 20))
+                .appFont(20)
                 .foregroundStyle(palette.accent)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).eyebrowStyle(palette.muted)
                 Text(title)
-                    .font(.system(size: 16, weight: .bold))
+                    .appFont(16, .bold)
                     .foregroundStyle(palette.text)
                 if let note {
                     Text(note)
-                        .font(.system(size: 12.5))
+                        .appFont(12.5)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -138,7 +149,7 @@ struct UnlockView: View {
                     Text("Nächstes Ziel:").foregroundStyle(palette.muted)
                     Text(next.name).fontWeight(.bold).foregroundStyle(palette.text)
                 }
-                .font(.system(size: 13))
+                .appFont(13)
                 .lineLimit(1)
                 if next.countable {
                     ProgressBar(percent: next.percent, height: 6)
@@ -146,7 +157,7 @@ struct UnlockView: View {
             }
             if next.countable {
                 Text(next.progressText)
-                    .font(.system(size: 12, weight: .semibold))
+                    .appFont(12, .semibold)
                     .foregroundStyle(palette.soft)
             }
         }

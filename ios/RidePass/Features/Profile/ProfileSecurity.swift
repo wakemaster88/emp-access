@@ -13,19 +13,17 @@ struct KasseCodeCard: View {
     @State private var error: String?
 
     var body: some View {
+        SectionLabel("Abo fehlt?")
         Card(spacing: 10) {
-            Text("Abo fehlt?")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(palette.text)
             Text("Steht ein Abo nicht in deiner App, etwa weil es unter einer anderen E-Mail-Adresse läuft, oder fährt dein Kind mit einem Abo? Zeig an der Kasse diesen Code, dann verknüpfen wir das Abo mit deiner App.")
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.muted)
             if let shown, !expired {
                 code(shown)
             } else {
                 if shown != nil {
                     Text("Der Code ist abgelaufen.")
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                 }
                 Button(shown != nil ? "Neuen Code zeigen" : "Code für die Kasse zeigen") {
@@ -45,11 +43,11 @@ struct KasseCodeCard: View {
             QRCodeView(text: shown.code, size: 200)
                 .accessibilityLabel("QR-Code für die Kasse")
             Text(shown.code)
-                .font(.system(size: 22, weight: .bold, design: .monospaced))
+                .appFont(22, .bold, design: .monospaced)
                 .tracking(2)
                 .foregroundStyle(palette.text)
             Text("Gilt bis \(parseServerDate(shown.expiresAt).map { berlinClock($0) } ?? "gleich") Uhr. Hat die Kasse verknüpft, tipp auf Fertig, dann erscheint das Abo.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
                 .multilineTextAlignment(.center)
             Button("Fertig") {
@@ -59,7 +57,7 @@ struct KasseCodeCard: View {
             .buttonStyle(.appGhost)
         }
         .frame(maxWidth: .infinity)
-        .keepAwake()
+        .keepAwake(bright: true)
         .task(id: shown.expiresAt) {
             guard let until = parseServerDate(shown.expiresAt) else { return }
             let wait = max(0, until.timeIntervalSinceNow)
@@ -111,10 +109,10 @@ struct SecurityCard: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Passkey")
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(15, .bold)
                         .foregroundStyle(palette.text)
                     Text(security.passkeys > 0 ? "\(security.passkeys) eingerichtet" : "Einrichten geht zurzeit in der Web-App, mit Face ID oder Fingerabdruck")
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
                 Spacer(minLength: 8)
@@ -127,10 +125,10 @@ struct SecurityCard: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Passwort")
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(15, .bold)
                             .foregroundStyle(palette.text)
                         Text(security.hasPassword ? "gesetzt" : "nicht gesetzt")
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundStyle(palette.muted)
                     }
                     Spacer(minLength: 8)
@@ -156,7 +154,7 @@ struct SecurityCard: View {
             }
             PasswordField(title: "Neues Passwort", text: $password, isNew: true)
             Text("Mindestens 8 Zeichen.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
             HStack(spacing: 8) {
                 Button("Speichern") {
@@ -218,10 +216,10 @@ struct LogoutSection: View {
             if confirm {
                 Card(spacing: 10) {
                     Text("Auf allen Geräten abmelden?")
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(15, .bold)
                         .foregroundStyle(palette.text)
                     Text("Alle Handys und Browser mit deinem Zugang werden abgemeldet, auch dieses. Danach meldest du dich mit Passkey oder Passwort neu an.")
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                     HStack(spacing: 8) {
                         Button(busy ? "Einen Moment …" : "Überall abmelden") {
@@ -243,10 +241,6 @@ struct LogoutSection: View {
                 .buttonStyle(.appGhost)
                 .disabled(busy)
             }
-            Text("Ride Pass für iOS \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.muted)
-                .padding(.top, 8)
         }
         .padding(.top, 12)
     }

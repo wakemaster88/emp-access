@@ -44,6 +44,7 @@ struct ChallengeVoting: View {
             .environment(model)
             .environment(\.palette, palette)
             .preferredColorScheme(.dark)
+            .dynamicTypeSize(...AppFont.largestTextSize)
         }
     }
 
@@ -62,7 +63,7 @@ struct ChallengeVoting: View {
         }
         HStack(alignment: .firstTextBaseline) {
             Text(votesText(voting.totalVotes) + (!voting.showResults && running ? " · Ergebnis nach deiner Stimme" : ""))
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
             Spacer(minLength: 8)
             if running && list.canVote && voting.myVoted && !changing {
@@ -70,14 +71,14 @@ struct ChallengeVoting: View {
                     changing = true
                     message = nil
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundStyle(palette.link)
                 .buttonStyle(.plain)
                 .frame(minHeight: 44)
             }
             if changing {
                 Button("Ergebnis zeigen") { changing = false }
-                    .font(.system(size: 13, weight: .semibold))
+                    .appFont(13, .semibold)
                     .foregroundStyle(palette.link)
                     .buttonStyle(.plain)
                     .frame(minHeight: 44)
@@ -85,7 +86,7 @@ struct ChallengeVoting: View {
         }
         if running && !list.canVote {
             Text(list.noVoteText)
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
         }
         messageView
@@ -96,16 +97,16 @@ struct ChallengeVoting: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if option.voted {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .heavy))
+                        .appFont(12, .heavy)
                         .foregroundStyle(palette.accent)
                         .accessibilityLabel("Deine Stimme")
                 }
                 Text(option.label)
-                    .font(.system(size: 15, weight: option.voted ? .bold : .regular))
+                    .appFont(15, option.voted ? .bold : .regular)
                     .foregroundStyle(palette.text)
                 Spacer(minLength: 8)
                 Text("\(Int((option.percent ?? 0).rounded())) %")
-                    .font(.system(size: 14, weight: .bold))
+                    .appFont(14, .bold)
                     .foregroundStyle(palette.text)
             }
             ProgressBar(percent: option.percent ?? 0, height: 8, color: option.voted ? palette.accent : palette.offer)
@@ -119,10 +120,10 @@ struct ChallengeVoting: View {
         } label: {
             HStack(spacing: 8) {
                 if option.voted {
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy))
+                    Image(systemName: "checkmark").appFont(13, .heavy)
                 }
                 Text(option.label)
-                    .font(.system(size: 15, weight: .semibold))
+                    .appFont(15, .semibold)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
@@ -166,13 +167,13 @@ struct ChallengeVoting: View {
                 upload(image)
             }
             Text("Dein Foto prüft vorher automatisch ein KI-Dienst (xAI), erst danach sehen es die anderen.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
         }
         messageView
         if shown.isEmpty {
             Text(ended ? "Es wurde kein Foto eingereicht." : "Noch keine Fotos von anderen. Schau bald wieder vorbei.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 10) {
@@ -185,7 +186,7 @@ struct ChallengeVoting: View {
             Text(list.canVote
                 ? (voting.myVoted ? "Du hast abgestimmt. Bis zum Ende kannst du deine Stimme ändern." : "Eine Stimme pro Person. Die Stimmen siehst du nach dem Ende.")
                 : list.noVoteText)
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
         }
     }
@@ -204,15 +205,15 @@ struct ChallengeVoting: View {
                 .accessibilityLabel("Dein Foto groß ansehen")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(mine.hidden ? "Dein Foto wurde ausgeblendet" : "Dein Foto ist dabei")
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(15, .bold)
                         .foregroundStyle(palette.text)
                     Text(mine.hidden ? "Es passt nicht zur Challenge. Lad gern ein anderes hoch." : "Ein neues Foto ersetzt es, die Stimmen dafür verfallen.")
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
             } else {
                 Text(list.canUpload ? "Lad dein Foto hoch, dann stimmen alle ab." : "Mitmachen kannst du, sobald du ein Abo oder Ticket hast. Abstimmen geht schon jetzt.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
             Spacer(minLength: 0)
@@ -246,12 +247,12 @@ struct ChallengeVoting: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Foto von \(entry.name) groß ansehen")
             Text(entry.name)
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundStyle(palette.text)
                 .lineLimit(1)
             if ended {
                 Text(votesText(entry.votes ?? 0))
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundStyle(palette.muted)
             } else if list.canVote {
                 VoteButton(voted: entry.voted, disabled: busy) {
@@ -311,10 +312,12 @@ struct ChallengeVoting: View {
                 try await action()
                 message = done
                 failed = false
+                Haptics.success()
                 await reload()
             } catch let failure as APIError where !failure.needsLogin {
                 message = failure.message
                 failed = true
+                Haptics.failure()
             } catch {
                 await model.report(error)
             }
@@ -335,17 +338,17 @@ private struct VoteButton: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 if voted {
-                    Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy))
+                    Image(systemName: "checkmark").appFont(12, .heavy)
                 }
                 Text(voted ? "Deine Stimme" : "Stimme geben")
-                    .font(.system(size: 13, weight: .bold))
+                    .appFont(13, .bold)
             }
             .foregroundStyle(voted ? palette.onAccent : palette.text)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .background(voted ? palette.accent : palette.bg)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(voted ? Color.clear : palette.lineStrong, lineWidth: 1))
+            // Schräg wie alle Tasten für Aktionen; rund sind nur Filter.
+            .background(Skew(angle: 10).fill(voted ? palette.accent : palette.bg))
+            .overlay(Skew(angle: 10).stroke(voted ? Color.clear : palette.lineStrong, lineWidth: 1))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -393,7 +396,7 @@ private struct PhotoZoom: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .bold))
+                    .appFont(16, .bold)
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
                     .background(Color.black.opacity(0.55))
@@ -405,7 +408,7 @@ private struct PhotoZoom: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 Text(entry.name)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(.white)
                 Spacer(minLength: 8)
                 if canVote {
@@ -416,7 +419,7 @@ private struct PhotoZoom: View {
                     .frame(maxWidth: 170)
                 } else if ended {
                     Text(votesText(entry.votes ?? 0))
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(.white.opacity(0.8))
                 }
             }

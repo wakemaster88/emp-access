@@ -37,7 +37,7 @@ struct TierTag: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: 11, weight: .heavy))
+            .appFont(12, .heavy)
             .tracking(0.8)
             .textCase(.uppercase)
             .foregroundStyle(tierColor(tier))
@@ -51,7 +51,7 @@ private struct AwardsHero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Deine Awards")
-                .font(.system(size: 12, weight: .semibold))
+                .appFont(12, .semibold)
                 .tracking(1)
                 .textCase(.uppercase)
                 .foregroundStyle(Color.white.opacity(0.85))
@@ -74,7 +74,7 @@ private struct AwardsHero: View {
                                 .fill(tierColor(tier.tier))
                                 .frame(width: 9, height: 9)
                             Text("\(tier.count) \(tier.label)")
-                                .font(.system(size: 12, weight: .semibold))
+                                .appFont(12, .semibold)
                                 .foregroundStyle(Color.white.opacity(0.9))
                         }
                     }
@@ -115,13 +115,13 @@ private struct AwardsOverview: View {
         if home.awards.isEmpty {
             Card {
                 Text("Hier stehen bald deine Awards. Schau später noch einmal rein.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
         } else if !home.enabled {
             Card {
                 Text("Die Zählung ist gerade pausiert. Deine bisherigen Awards bleiben erhalten.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
         }
@@ -138,12 +138,14 @@ private struct AwardsOverview: View {
                         withAnimation { scrollProxy?.scrollTo("aw-\(group.category)", anchor: .top) }
                     } label: {
                         Text(group.chip)
-                            .font(.system(size: 13, weight: .semibold))
+                            .appFont(13, .semibold)
                             .foregroundStyle(palette.text)
                             .padding(.horizontal, 13)
                             .frame(minHeight: 36)
                             .background(palette.line)
                             .clipShape(Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -157,13 +159,13 @@ private struct AwardsOverview: View {
                         VStack(spacing: 4) {
                             BadgeView(badge: award.badge, size: 68)
                             Text(award.name)
-                                .font(.system(size: 13, weight: .bold))
+                                .appFont(13, .bold)
                                 .foregroundStyle(palette.text)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(2)
                             if let day = award.awardedDay {
                                 Text(day)
-                                    .font(.system(size: 11))
+                                    .appFont(12)
                                     .foregroundStyle(palette.muted)
                             }
                         }
@@ -182,21 +184,21 @@ private struct AwardsOverview: View {
             Card {
                 HStack(spacing: 12) {
                     Image(systemName: "gift.fill")
-                        .font(.system(size: 20))
+                        .appFont(20)
                         .foregroundStyle(palette.accent)
                         .frame(width: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(openVouchers.count == 1 ? "1 Gutschein offen" : "\(openVouchers.count) Gutscheine offen")
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(15, .bold)
                             .foregroundStyle(palette.text)
                         Text(openVouchers.prefix(3).map { $0.award?.voucherShort ?? $0.label }.joined(separator: " · "))
-                            .font(.system(size: 12.5))
+                            .appFont(12.5)
                             .foregroundStyle(palette.muted)
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 8)
                     Text("Einlösen ›")
-                        .font(.system(size: 13, weight: .bold))
+                        .appFont(13, .bold)
                         .foregroundStyle(palette.accent)
                 }
             }
@@ -236,7 +238,7 @@ private struct AwardGroupSection: View {
                 Text(group.label).eyebrowStyle(palette.muted)
                 Spacer(minLength: 8)
                 Text("\(group.unlocked) / \(group.total)")
-                    .font(.system(size: 12, weight: .semibold))
+                    .appFont(12, .semibold)
                     .foregroundStyle(palette.muted)
             }
             .padding(.top, 6)
@@ -246,7 +248,7 @@ private struct AwardGroupSection: View {
                         .displayStyle(24)
                         .foregroundStyle(palette.text)
                     Text(stat.text)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -357,7 +359,7 @@ private struct AwardTile: View {
                 name.multilineTextAlignment(.leading)
                 if span == 3 {
                     Text(award.text)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                         .multilineTextAlignment(.leading)
                 }
@@ -376,7 +378,7 @@ private struct AwardTile: View {
                         RewardLine(award: award)
                         if span == 3, let bonus = award.bonus {
                             Text("+ \(bonus)")
-                                .font(.system(size: 12))
+                                .appFont(12)
                                 .foregroundStyle(palette.muted)
                                 .lineLimit(1)
                         }
@@ -388,7 +390,7 @@ private struct AwardTile: View {
 
     private var name: some View {
         Text(award.name)
-            .font(.system(size: 13, weight: .bold))
+            .appFont(13, .bold)
             .foregroundStyle(award.unlocked ? palette.text : palette.soft)
             .lineLimit(2)
             .minimumScaleFactor(0.85)
@@ -396,7 +398,7 @@ private struct AwardTile: View {
 
     private var foot: some View {
         Text(award.lockedFoot)
-            .font(.system(size: 11, weight: .semibold))
+            .appFont(12, .semibold)
             .foregroundStyle(palette.muted)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
@@ -421,9 +423,9 @@ struct RewardLine: View {
         if let short = award.voucherShort {
             HStack(spacing: 4) {
                 Image(systemName: state == "done" ? "checkmark" : "gift")
-                    .font(.system(size: 10, weight: .bold))
+                    .appFont(12, .bold)
                 Text(short)
-                    .font(.system(size: 11, weight: .bold))
+                    .appFont(12, .bold)
                     .lineLimit(1)
             }
             .foregroundStyle(state == "open" ? palette.accent : palette.muted)

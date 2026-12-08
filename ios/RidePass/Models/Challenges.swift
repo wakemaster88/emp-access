@@ -29,11 +29,15 @@ struct Challenge: Decodable, Identifiable {
             let name: String
             let value: Int
             let me: Bool
+            /// Die eigene Zeile steht weiter hinten: davor eine Auslassung zeigen.
+            let apart: Bool?
 
             var id: Int { rank }
         }
 
         let text: String
+        /// Abstand nach vorn, z. B. „Noch 26 Starts bis zum Gewinnplatz“.
+        let gapText: String?
         let participantsText: String
         let rows: [Row]
     }

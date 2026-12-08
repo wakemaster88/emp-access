@@ -24,7 +24,7 @@ struct ChoiceView: View {
                         .displayStyle(44)
                         .foregroundStyle(palette.text)
                     if let text = choice.text {
-                        Text(text).font(.system(size: 15)).foregroundStyle(palette.soft)
+                        Text(text).appFont(15).foregroundStyle(palette.soft)
                     }
                     Card(spacing: 4) {
                         if choice.kind == "persons" {
@@ -61,13 +61,13 @@ struct ChoiceView: View {
                         .padding(.top, 8)
                     }
                     if let hint = choice.hint {
-                        Text(hint).font(.system(size: 13)).foregroundStyle(palette.muted)
+                        Text(hint).appFont(13).foregroundStyle(palette.muted)
                     }
                 }
                 Button("Abbrechen") {
                     model.forget()
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .appFont(14, .semibold)
                 .foregroundStyle(palette.link)
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -125,14 +125,14 @@ private struct ChoiceRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(palette.text)
+                    Text(title).appFont(15, .bold).foregroundStyle(palette.text)
                     if !detail.isEmpty {
-                        Text(detail).font(.system(size: 14)).foregroundStyle(palette.muted)
+                        Text(detail).appFont(14).foregroundStyle(palette.muted)
                     }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: symbol)
-                    .font(.system(size: 22))
+                    .appFont(22)
                     .foregroundStyle(selected ? palette.accent : palette.lineStrong)
             }
             .frame(minHeight: 52)
