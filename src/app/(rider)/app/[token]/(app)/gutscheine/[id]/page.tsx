@@ -1,11 +1,14 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { requireRider } from "@/lib/rider-auth";
 import { fmtDay } from "@/lib/rider-format";
 import { AwardBadge } from "@/components/rider/award-badge";
 import { RiderWakeLock } from "@/components/rider/rider-wake-lock";
+import { RiderBack } from "@/components/rider/rider-back";
+
+export const metadata: Metadata = { title: "Gutschein" };
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +25,11 @@ export default async function RiderVoucher({ params }: { params: Promise<{ token
 
   return (
     <>
-      <Link href={`${(await riderBase(token))}/gutscheine`} style={{ minHeight: 44, display: "flex", alignItems: "center", gap: 6, textDecoration: "none", fontWeight: 500 }}>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-        Zurück
-      </Link>
+      <RiderBack href={`${await riderBase(token)}/gutscheine`} label="Gutscheine" />
       <div className="rd-card rd-center" style={{ padding: "24px 20px", gap: 12 }}>
         {voucher.award && <AwardBadge award={voucher.award} size={92} />}
         {voucher.source && <div className="rd-label">{voucher.source}</div>}
-        <div className="rd-display" style={{ fontSize: 36 }}>{voucher.label}</div>
+        <h1 className="rd-display" style={{ fontSize: 36 }}>{voucher.label}</h1>
         {svg && (
           <div className="rd-qr" role="img" aria-label={`QR-Code des Gutscheins ${voucher.code}`} dangerouslySetInnerHTML={{ __html: svg }} />
         )}

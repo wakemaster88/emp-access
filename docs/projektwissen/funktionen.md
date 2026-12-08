@@ -912,6 +912,18 @@ Excel-Import (`/api/warenwirtschaft/import`, Taste „Excel importieren“ auf A
   (`/app/manifest.webmanifest`) und den Update-Hinweis `RiderUpdatePrompt`.
   Als PWA installierbar: Manifest je Fahrer, der globale Service Worker
   (`public/sw.js`) liefert Offline-Seite und Cache.
+- **Sackgassen** (seit 08.12.2026, UI/UX-Check): Die Kunden-App hat eigene
+  Seiten für „nicht gefunden“ und Fehler, immer mit Weg zurück.
+  `app/not-found.tsx` und `app/error.tsx` (ungültiger oder zurückgesetzter
+  Link: „Neuen Link anfordern“), `app/[token]/(app)/not-found.tsx` und
+  `error.tsx` (innerhalb der App, die Leiste unten bleibt stehen);
+  `(app)/[...rest]/page.tsx` fängt unbekannte Adressen unter dem eigenen
+  Link ab. Ohne Netz zeigt der Service Worker `public/offline-app.html`
+  (eigenständig, kein Skript) und blendet „Zum Start“ ein, wenn die
+  Startseite lokal vorliegt. Unterseiten (Öffnungszeiten, Abos, Rückblick,
+  Gutschein) beginnen mit `RiderBack` (benannt nach dem Ziel) und tragen
+  einen eigenen Seitentitel (`metadata.title`, Muster „%s · Ride Pass“).
+  Zählwörter mit Zahl davor immer über `metricLabelFor` („1 Start“).
 - **Anmeldung** auf `/app` seit 20.11.2026 nur per E-Mail (Aaron: Karte und
   Geburtsdatum war schlecht, es soll auch ohne Abo gehen). Siehe Abschnitt
   „Anmeldung per E-Mail“ unten. Ergebnis ist der persönliche Link

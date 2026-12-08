@@ -3,7 +3,7 @@
  * Datenbank und ohne React, damit Seiten, die native App (lib/rider-native)
  * und Tests dieselben Sätze verwenden.
  */
-import { METRIC_LABEL } from "./gamification";
+import { METRIC_LABEL, metricLabelFor } from "./gamification";
 import { daysUntil } from "./rider-format";
 import { clockText } from "./rider-announce-rules";
 import type { RiderChallenge } from "./rider-challenges";
@@ -57,10 +57,10 @@ export function challengeStandText(c: StandFields): string {
   switch (c.kind) {
     case "TASK": {
       const t = c.threshold ?? 0;
-      return `${Math.min(c.value, t)} von ${t} ${metric}`;
+      return `${Math.min(c.value, t)} von ${t} ${metricLabelFor(c.metric, t)}`;
     }
     case "TOP_X":
-      return c.rank != null ? `Platz ${c.rank} von ${c.participants} · ${c.value} ${metric}` : `Noch keine ${metric}, fahr mit!`;
+      return c.rank != null ? `Platz ${c.rank} von ${c.participants} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : `Noch keine ${metric}, fahr mit!`;
     case "PHOTO":
       return c.voting?.myEntry ? "Dein Foto ist dabei" : "Lade dein Foto hoch";
     case "POLL":

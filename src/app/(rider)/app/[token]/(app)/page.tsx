@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireRider, riderFamilyView } from "@/lib/rider-auth";
 import { kontoRidersFor } from "@/lib/rider-konto";
 import { RiderForWhom } from "@/components/rider/rider-for-whom";
-import { METRIC_LABEL, RENEWAL_HINT_DAYS, formatDegrees, formatEuro } from "@/lib/gamification";
+import { RENEWAL_HINT_DAYS, formatDegrees, formatEuro, metricLabelFor } from "@/lib/gamification";
 import { loadRiderChallengesCached } from "@/lib/rider-challenges";
 import { homeAir, homeBeachOccupancy, homeBeachOpening, homeOccupancy, homeOffers, homeOpening, homeWater } from "@/lib/rider-home-cache";
 import { ChallengePrize, challengeStandText, challengeTimeText } from "@/components/rider/rider-challenge-parts";
@@ -340,7 +340,7 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
   const nextVoucher = upcoming?.voucherLabel
     ? `Dein nächster Gutschein: ${upcoming.voucherLabel} für den Award ${upcoming.name}.`
     : next?.voucherLabel
-      ? `Dein nächster Gutschein: ${next.voucherLabel} bei ${next.threshold} ${METRIC_LABEL[next.metric]}.`
+      ? `Dein nächster Gutschein: ${next.voucherLabel} bei ${next.threshold} ${metricLabelFor(next.metric, next.threshold)}.`
       : "Gerade kein offener Gutschein.";
 
   return (
@@ -683,7 +683,7 @@ export default async function RiderDashboard({ params }: { params: Promise<{ tok
               {next && <div className="rd-muted">noch {next.threshold - next.value} bis {next.name}</div>}
             </div>
             {next && (
-              <div className="rd-bar" role="img" aria-label={`${next.value} von ${next.threshold} ${METRIC_LABEL[next.metric]}`}>
+              <div className="rd-bar" role="img" aria-label={`${next.value} von ${next.threshold} ${metricLabelFor(next.metric, next.threshold)}`}>
                 <i style={{ width: `${Math.round((next.value / next.threshold) * 100)}%` }} />
               </div>
             )}

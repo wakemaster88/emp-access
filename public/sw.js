@@ -4,6 +4,8 @@
  *  - Offline-Fallback: Seitenaufrufe gehen immer ans Netz; ohne Verbindung
  *    erscheint /offline.html statt der Browser-Fehlerseite (eigenstaendige
  *    Datei mit Stil inline, braucht ohne Netz nichts weiter aus dem Cache).
+ *    Die Kunden-App (/app, /beach) hat ihre eigene: /offline-app.html im
+ *    Look der App, mit Taste zur gespeicherten Startseite.
  *    Navigation Preload startet die Anfrage schon, waehrend der Service
  *    Worker noch aufwacht (spuerbar schnellerer Start der installierten App).
  *  - Statische Dateien (/_next/static, Icons, Manifest, Splash) kommen aus
@@ -35,7 +37,7 @@
  * bindet die App per Skew Protection an das alte Deployment, das dann an
  * der neuen Datenbank scheitert (20.11.2026, Awards mit ALL_TIME).
  */
-const VERSION = "2026-11-24-tempo2";
+const VERSION = "2026-12-08-offline-app";
 const STATIC_CACHE = `emp-static-${VERSION}`;
 // Name muss zu RIDER_CACHE_PREFIX in src/lib/rider-local.ts passen (Abmelden loescht danach).
 const RIDER_CACHE = `emp-rider-${VERSION}`;
@@ -48,8 +50,10 @@ const STATIC_MAX_ENTRIES = 200;
 const RIDER_RELOAD_MS = 10_000;
 const CACHED_AT = "x-emp-cached-at";
 const OFFLINE_URL = "/offline.html";
-// Nur was ohne Netz gebraucht wird: die Offline-Seite und die App-Icons.
-const PRECACHE = [OFFLINE_URL, "/icon-192.png", "/apple-icon.png"];
+// Kunden-App (/app, /beach): eigene Offline-Seite im Look der App statt der Seite der Verwaltung.
+const RIDER_OFFLINE_URL = "/offline-app.html";
+// Nur was ohne Netz gebraucht wird: die Offline-Seiten und die App-Icons.
+const PRECACHE = [OFFLINE_URL, RIDER_OFFLINE_URL, "/icon-192.png", "/apple-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -97,6 +101,40 @@ function riderCacheToken(pathname) {
   const rest = m[2] || "";
   if (/^\/(anmelden|einrichten|neu)(\/|$)/.test(rest) || /\.[a-z]+$/i.test(rest)) return null;
   return token;
+}
+
+/**
+ * Antwort ohne Netz. In der Kunden-App deren eigene Seite, sonst die der
+ * Verwaltung. Liegt die Startseite der Person im Cache, zeigt die Seite der
+ * Kunden-App zusaetzlich eine Taste dorthin (Teile mit `data-start`).
+ */
+async function offlineResponse(url) {
+  if (/^\/(?:app|beach)(?:\/|$)/.test(url.pathname)) {
+    const page = await caches.match(RIDER_OFFLINE_URL);
+    if (page) {
+      try {
+        // Nur Zeichen, die ein Token haben kann: der Pfad wandert in die Seite.
+        const m = /^\/(app|beach)\/([A-Za-z0-9_-]{16,64})(?:\/|$)/.exec(url.pathname);
+        const start = m ? `/${m[1]}/${m[2]}` : null;
+        if (start && url.pathname !== start) {
+          const cache = await caches.open(RIDER_CACHE);
+          const copy = await cache.match(self.location.origin + start);
+          // Nur anbieten, was riderNavigation auch wirklich noch zeigt.
+          if (copy && Date.now() - Number(copy.headers.get(CACHED_AT) || 0) < RIDER_MAX_AGE_MS) {
+            const html = (await page.clone().text())
+              .replace(/ data-start hidden/g, "")
+              .replace('id="start" href=""', `id="start" href="${start}"`);
+            return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+          }
+        }
+      } catch {
+        // Dann die Seite ohne die Taste.
+      }
+      return page;
+    }
+  }
+  const offline = await caches.match(OFFLINE_URL);
+  return offline || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
 /** Leitet der Server von einer Fahrer-Seite weg (Anmeldung, Einrichten), ist die Sitzung dort vorbei. */
@@ -219,10 +257,7 @@ self.addEventListener("fetch", (event) => {
     const riderToken = riderCacheToken(url.pathname);
     if (riderToken) {
       event.respondWith(
-        riderNavigation(event, riderToken).catch(async () => {
-          const offline = await caches.match(OFFLINE_URL);
-          return offline || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-        }),
+        riderNavigation(event, riderToken).catch(() => offlineResponse(url)),
       );
       return;
     }
@@ -230,10 +265,7 @@ self.addEventListener("fetch", (event) => {
       (async () => {
         const preloaded = await Promise.resolve(event.preloadResponse).catch(() => null);
         return preloaded || fetch(request);
-      })().catch(async () => {
-        const offline = await caches.match(OFFLINE_URL);
-        return offline || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-      }),
+      })().catch(() => offlineResponse(url)),
     );
     return;
   }

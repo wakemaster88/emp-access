@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
-import Link from "next/link";
 import { requireRider } from "@/lib/rider-auth";
 import { fmtDay } from "@/lib/rider-format";
 import { aboStatus, daysLeftText, RIDER_LOCATION } from "@/lib/rider-shop";
 import { RiderAboShop } from "@/components/rider/rider-abo-shop";
+import { RiderBack } from "@/components/rider/rider-back";
+
+export const metadata: Metadata = { title: "Abos" };
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +29,7 @@ export default async function RiderAbos({ params }: { params: Promise<{ token: s
 
   return (
     <>
-      <Link href={(await riderBase(token))} style={{ fontSize: 13, textDecoration: "none", minHeight: 44, display: "inline-flex", alignItems: "center" }}>
-        Zurück zum Start
-      </Link>
+      <RiderBack href={await riderBase(token)} label="Start" />
       <h1 className="rd-display rd-h1">Abos</h1>
       <p className="rd-soft" style={{ margin: 0 }}>{intro}</p>
       <RiderAboShop />

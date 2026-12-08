@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1214">
+<meta name="robots" content="noindex">
+<title>Kein Netz</title>
+<!--
+  Offline-Seite der Kunden-App (Ride Pass, Beach Pass), ausgeliefert vom
+  Service Worker (public/sw.js) fuer /app und /beach. Eigenstaendig wie
+  offline.html: Stil inline, kein Skript, keine weiteren Dateien. Farben wie
+  src/app/(rider)/app/rider.css. Liegt die Startseite der Person im Cache,
+  blendet der Service Worker die Teile mit `data-start` ein und traegt den
+  Link ein.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    background: #0b1214;
+    color: #f3f7f7;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 26rem; display: flex; flex-direction: column; gap: 14px; }
+  .label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #a0b3b5; }
+  h1 {
+    margin: 0;
+    font-family: "Barlow Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    font-size: 44px;
+    line-height: 1;
+    font-weight: 800;
+    font-style: italic;
+    text-transform: uppercase;
+  }
+  p { margin: 0; color: #c5d2d3; }
+  [hidden] { display: none !important; }
+  a.btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 4px;
+    transform: skewX(-10deg);
+    background: #1a6d73;
+    color: #ffffff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  a.btn > span { transform: skewX(10deg); }
+  a.btn.ghost { background: #121a1c; border: 1px solid #36555a; color: #f3f7f7; }
+  a.btn:focus-visible { outline: 2px solid #a9e6ea; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="label">Kein Netz</p>
+  <h1>Gerade offline</h1>
+  <p>Diese Seite braucht eine Verbindung. Sobald WLAN oder Mobilfunk wieder da sind, geht es hier weiter.</p>
+  <p data-start hidden>Deine Startseite ist gespeichert und geht auch ohne Netz.</p>
+  <!-- Leerer Verweis = dieselbe Adresse noch einmal laden (die Seite, die eigentlich gewuenscht war). -->
+  <a class="btn" href=""><span>Erneut versuchen</span></a>
+  <a class="btn ghost" data-start hidden id="start" href=""><span>Zum Start</span></a>
+</main>
+</body>
+</html>

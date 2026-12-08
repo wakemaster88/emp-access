@@ -58,6 +58,7 @@ function photoUrl(id: number, small = false): string {
 export function RiderChallengeVoting({ token, challengeId, kind, running, ended, voting, canVote, noVoteText, canUpload }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  const zoomClose = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
@@ -65,12 +66,23 @@ export function RiderChallengeVoting({ token, challengeId, kind, running, ended,
   const [zoom, setZoom] = useState<PhotoEntryView | null>(null);
   const base = `/api/rider/${encodeURIComponent(token)}/challenges/${challengeId}`;
 
+  // Großansicht: Seite dahinter festhalten, Fokus in die Ansicht und danach zurück (wie beim Freischalt-Moment).
+  const zoomOpen = zoom != null;
   useEffect(() => {
-    if (!zoom) return;
+    if (!zoomOpen) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    zoomClose.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setZoom(null);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [zoom]);
+    return () => {
+      root.style.overflow = before;
+      window.removeEventListener("keydown", onKey);
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [zoomOpen]);
 
   async function call(path: string, method: string, body?: unknown, done?: string): Promise<boolean> {
     setBusy(true);
@@ -197,7 +209,7 @@ export function RiderChallengeVoting({ token, challengeId, kind, running, ended,
       {running && canUpload && (
         <div className="rd-row">
           <button type="button" className="rd-btn rd-grow" disabled={busy} onClick={() => fileRef.current?.click()}>
-            <span><Camera size={16} strokeWidth={2.4} aria-hidden /> {uploading ? "Wird geprüft …" : mine ? "Neues Foto" : "Foto hochladen"}</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Camera size={16} strokeWidth={2.4} aria-hidden />{uploading ? "Wird geprüft …" : mine ? "Neues Foto" : "Foto hochladen"}</span>
           </button>
           {mine && (
             <button type="button" className="rd-btn rd-btn-ghost" disabled={busy} onClick={() => call(`${base}/entry`, "DELETE", undefined, "Dein Foto ist zurückgezogen.")}>
@@ -253,7 +265,7 @@ export function RiderChallengeVoting({ token, challengeId, kind, running, ended,
 
       {zoom && (
         <div className="rd-lightbox" role="dialog" aria-modal="true" aria-label={`Foto von ${zoom.name}`} onClick={() => setZoom(null)}>
-          <button type="button" className="rd-lightbox-close" aria-label="Schließen" onClick={() => setZoom(null)}>
+          <button type="button" ref={zoomClose} className="rd-lightbox-close" aria-label="Schließen" onClick={() => setZoom(null)}>
             <X size={20} strokeWidth={2.4} />
           </button>
           {/* eslint-disable-next-line @next/next/no-img-element -- Foto aus der eigenen Schnittstelle */}

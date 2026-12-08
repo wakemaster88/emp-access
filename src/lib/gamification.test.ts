@@ -11,6 +11,7 @@ import {
   isWeekendDay,
   longestWeekStreak,
   longestWeekendStreak,
+  metricLabelFor,
   milestoneConditionText,
   openingDayOf,
   periodKey,
@@ -21,6 +22,7 @@ import {
   type DayStat,
   type MilestoneRule,
 } from "./gamification";
+import { challengeStandText } from "./rider-challenge-text";
 
 test("periodKey: Saison ist das Jahr, Monat ist Jahr-Monat", () => {
   assert.equal(periodKey("SEASON", "2027-06-14"), "2027");
@@ -177,6 +179,20 @@ test("milestoneConditionText: Bedingung in Worten", () => {
   assert.equal(milestoneConditionText({ metric: "OPENING_DAY", threshold: 1, period: "SEASON" }), "Erster Tag der Saison · Saison");
   assert.equal(milestoneConditionText({ metric: "COLD_DAYS", threshold: 1, period: "SEASON", tempBelow: 10 }), "1 Tag mit Wasser unter 10 °C · Saison");
   assert.equal(milestoneConditionText({ metric: "COLD_DAYS", threshold: 3, period: "SEASON", tempBelow: 9.5 }), "3 Tage mit Wasser unter 9,5 °C · Saison");
+  assert.equal(milestoneConditionText({ metric: "STARTS", threshold: 1, period: "ALL_TIME" }), "1 Start · Gesamt");
+});
+
+test("metricLabelFor: Einzahl nur bei genau 1", () => {
+  assert.equal(metricLabelFor("STARTS", 1), "Start");
+  assert.equal(metricLabelFor("STARTS", 0), "Starts");
+  assert.equal(metricLabelFor("STARTS", 59), "Starts");
+  assert.equal(metricLabelFor("VISIT_DAYS", 1), "Besuchstag");
+  assert.equal(metricLabelFor("STREAK_WEEKS", 1), "Woche in Serie");
+  assert.equal(challengeStandText({ kind: "TASK", metric: "STARTS", threshold: 1, value: 0, rank: null, participants: 0, voting: null }), "0 von 1 Start");
+  assert.equal(
+    challengeStandText({ kind: "TOP_X", metric: "STARTS", threshold: null, value: 1, rank: 3, participants: 21, voting: null }),
+    "Platz 3 von 21 · 1 Start",
+  );
 });
 
 test("seasonsCount: Jahre mit Start, dazu die Jahre seit „Fährt seit“", () => {

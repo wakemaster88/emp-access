@@ -18,9 +18,16 @@ export default async function RiderFamilyInvitePage({ params }: { params: Promis
       <p className="rd-label">Familie</p>
       <h1 className="rd-display rd-h1">Einladung</h1>
       {!usable ? (
-        <div className="rd-msg rd-msg-err" role="alert">
-          Diese Einladung gilt nicht mehr. Bitte lass dir einen neuen Link schicken.
-        </div>
+        <>
+          <div className="rd-msg rd-msg-err" role="alert">
+            Diese Einladung gilt nicht mehr. Bitte lass dir einen neuen Link schicken.
+          </div>
+          {me ? (
+            <Link href={riderAppPath(me.token)} className="rd-btn rd-btn-wide"><span>Zur App</span></Link>
+          ) : (
+            <Link href="/app" className="rd-btn rd-btn-wide"><span>Zur Anmeldung</span></Link>
+          )}
+        </>
       ) : !me ? (
         <>
           <p className="rd-soft" style={{ margin: 0 }}>

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +7,9 @@ import { requireRider } from "@/lib/rider-auth";
 import { formatDegrees, tempStatNote, ymdToDbDate } from "@/lib/gamification";
 import { fmtDay } from "@/lib/rider-format";
 import { prisma } from "@/lib/prisma";
+import { RiderBack } from "@/components/rider/rider-back";
+
+export const metadata: Metadata = { title: "Rückblick" };
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +47,8 @@ export default async function RiderRecapPage({
   return (
     <>
       <div className="rd-recap">
-        <div className="rd-recap-eyebrow">Deine Saison {year}</div>
+        <RiderBack href={base} label="Start" />
+        <h1 className="rd-recap-eyebrow">Deine Saison {year}</h1>
         <div className="rd-display rd-recap-num">{recap.visitDays}</div>
         <div className="rd-recap-unit">
           {beach

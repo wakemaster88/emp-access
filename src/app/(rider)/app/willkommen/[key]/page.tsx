@@ -21,6 +21,8 @@ export default async function RiderWelcomePage({ params }: { params: Promise<{ k
   if (!link) {
     return (
       <main className="rd-main">
+        <p className="rd-label">Willkommen</p>
+        <h1 className="rd-display rd-h1">Link abgelaufen</h1>
         <div className="rd-msg rd-msg-err" role="alert">Dieser Link gilt nicht mehr.</div>
         <Link href="/app" className="rd-btn rd-btn-wide"><span>Neuen Link anfordern</span></Link>
       </main>

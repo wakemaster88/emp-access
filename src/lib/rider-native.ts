@@ -21,7 +21,7 @@ import { berlinYmd } from "./berlin-day";
 import { BEACH_LABEL } from "./beach-occupancy-labels";
 import type { BeachOccupancy } from "./beach-occupancy";
 import {
-  GAMI_TIERS, METRIC_LABEL, RENEWAL_HINT_DAYS, TIER_LABEL, formatDegrees, formatEuro, tempStatNote, ymdToDbDate,
+  GAMI_TIERS, RENEWAL_HINT_DAYS, metricLabelFor, TIER_LABEL, formatDegrees, formatEuro, tempStatNote, ymdToDbDate,
   type GamiMetric, type GamiPeriod, type GamiTier, type MilestoneProgress,
 } from "./gamification";
 import { holidayDayLabel } from "./holidays";
@@ -349,7 +349,6 @@ export interface ChallengeViewer {
 }
 
 export function nativeChallenge(c: RiderChallenge, viewer: ChallengeViewer, now: Date): NativeChallenge {
-  const metric = METRIC_LABEL[c.metric];
   const timeText = challengeTimeText(c, now);
   const name = viewer.shownName;
   const pill: NativeChallenge["pill"] = c.won
@@ -375,15 +374,15 @@ export function nativeChallenge(c: RiderChallenge, viewer: ChallengeViewer, now:
     task: c.kind === "TASK" && started && c.threshold != null
       ? {
           percent: percentOf(c.value, c.threshold),
-          text: `${Math.min(c.value, c.threshold)} von ${c.threshold} ${metric}`,
+          text: `${Math.min(c.value, c.threshold)} von ${c.threshold} ${metricLabelFor(c.metric, c.threshold)}`,
           sideText: c.won && c.phase === "running" ? timeText : null,
         }
       : null,
     ranking: c.kind === "TOP_X" && started
       ? {
           text: name
-            ? c.rank != null ? `${name} ist auf Platz ${c.rank} · ${c.value} ${metric}` : `${name} ist noch nicht dabei`
-            : c.rank != null ? `Du bist auf Platz ${c.rank} · ${c.value} ${metric}` : "Du bist noch nicht dabei",
+            ? c.rank != null ? `${name} ist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : `${name} ist noch nicht dabei`
+            : c.rank != null ? `Du bist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : "Du bist noch nicht dabei",
           participantsText: `${c.participants} Fahrer dabei`,
           rows: c.top.map((t) => ({ rank: t.rank, name: t.me && name ? name : t.name, value: t.value, me: t.me })),
         }
@@ -977,7 +976,7 @@ export function nativeHome(input: NativeHomeInput): NativeHome {
         : upcoming?.voucherLabel
           ? `Dein nächster Gutschein: ${upcoming.voucherLabel} für den Award ${upcoming.name}.`
           : next?.voucherLabel
-            ? `Dein nächster Gutschein: ${next.voucherLabel} bei ${next.threshold} ${METRIC_LABEL[next.metric]}.`
+            ? `Dein nächster Gutschein: ${next.voucherLabel} bei ${next.threshold} ${metricLabelFor(next.metric, next.threshold)}.`
             : "Gerade kein offener Gutschein.",
     soonAwardIds: soon.map((a) => a.id),
     awards: rider.awards.map((a) => nativeAward(a, awardCtx)),
