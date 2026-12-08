@@ -55,3 +55,16 @@ jobs:
             echo "--- Ende des Protokolls ---"
             tail -n 60 "$RUNNER_TEMP/xcodebuild.log"
           fi
+      # Die gebaute App im Simulator starten und jede Seite fotografieren. Die
+      # App zeigt dabei die Vertragsdateien statt des Servers (Vorschau-Modus,
+      # siehe ios/README.md); der Schritt scheitert, wenn sie beim Start abstürzt.
+      - name: Seiten im Simulator fotografieren
+        run: ios/Tests/screenshots.sh "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/RidePass.app" "$RUNNER_TEMP/seiten"
+      - name: Bilder der Seiten ablegen
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-seiten
+          path: ${{ runner.temp }}/seiten
+          if-no-files-found: ignore
+          retention-days: 14
