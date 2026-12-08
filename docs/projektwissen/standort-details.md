@@ -205,8 +205,9 @@ Personenzähler-/Tailgate-Konfiguration müsste auf `cam-eingang` (= Drehkreuz,
   Webcams :3000, Tracker :8088. Ein zweiter WebRTC-Kandidat 192.168.1.202
   wurde entfernt (Backup `go2rtc.yaml.bak-20261108-b`).
 - Software: go2rtc 1.9.15 in `webcams/bin`, Face/ALPR/Tracker Python 3.12,
-  Mäher Python 3.13, Ollama mit `qwen3:30b-a3b-instruct` und `qwen3-vl:8b`,
-  whisper.cpp `large-v3-turbo`.
+  Mäher Python 3.13, Ollama mit `qwen3:30b-a3b-instruct` und dem Bildmodell
+  `qwen3-vl:8b-instruct` (lädt der Hub seit Dezember 2026 selbst nach;
+  `qwen3-vl:8b` bleibt daneben auf der Platte), whisper.cpp `large-v3-turbo`.
 - Alter iMac: MAC C0:B2:2F:8C:6D:0C,
   LaunchAgents in `~/LaunchAgents-alt`.
 

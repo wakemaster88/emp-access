@@ -1983,3 +1983,29 @@ Aaron: „Werte nochmal den Hub der letzten 5 Tage aus. Was ist zu optimieren?�
 - Eigene Aufbewahrung des Hub-Logs (Tagesdateien mit Frist), damit eine geleerte Datei keine Lücke reißt: Vorschlag, nicht gebaut.
 - Platz der Tabellen zurückgeben (einmaliges Neupacken): nicht ausgeführt.
 - Ausgefallene Kameras sucht der Hub weiter im Netz (`camera.relocate_search` 1.907), und die Belegungsmessung scheitert an ihnen (`occupancy.cam_fail` 371). Wer eine Kamera über den Winter abschaltet, kann sie in der Cloud deaktivieren.
+
+## 2026-12-08 (Entscheidungen zur Auswertung: Bildmodell ohne Denkschritt als Vorgabe, Datenbank neu gepackt)
+
+Aaron zu den offenen Punkten des Eintrags davor: Bildmodell umstellen ja; Bewohner der Dauerübernachtung als Freigabe mit Foto anlegen (statt die Kamera umzustellen oder eine neue Regel zu bauen); Datenbank neu packen ja.
+
+**Änderungen**
+
+- Bildmodell (`ollama.ts`, Regeln in `vision-model-rules.ts` mit Tests): Vorgabe ist `qwen3-vl:8b-instruct` statt `qwen3-vl:8b`. Die Thinking-Ausgabe schrieb trotz `think:false` vor jeder Antwort einen Denktext (Median 3.074 Zeichen für 115 sichtbare), 14,6 % der Antworten endeten am Kontextende. `HUB_AGENT_VISION_MODEL` in `hub/.env` geht weiter vor.
+- Wechsel ohne Lücke: Fehlt das gewünschte Modell, liegt aber ein anderes bekanntes Bildmodell auf der Platte (`HUB_AGENT_VISION_FALLBACK_MODELS`, Vorgabe beide Ausgaben), arbeitet der Hub damit weiter und lädt das gewünschte im Hintergrund (rund 6 GB). Nach dem Download ein kurzer Aufruf mit den Angaben des Wächters (`think`, `format`, `num_ctx`), erst dann die Umstellung; das alte Modell geht sofort aus dem Speicher (`keep_alive 0`) und bleibt auf der Platte. Scheitert Download oder Aufruf, bleibt es beim alten Modell, nächster Versuch frühestens nach 30 Minuten. Vorher hätte der Wächter während eines Downloads keine Kamera-Ereignisse bewertet.
+- Die Modellliste von Ollama, die nicht antwortet, ist beim Bildmodell ein Fehler (Wiederanlauf wie bisher) und keine leere Liste: Sonst gälte ein vorhandenes Modell als fehlend.
+- Kachel „KI-Assistent“: „neues Bildmodell wird geladen“, solange der Wechsel läuft.
+- Gegen ein nachgestelltes Ollama geprüft: Wechsel mit Bewertung während des Downloads, gescheiterter Download, abgelehnter erster Aufruf, kein Modell auf der Platte, Modellliste nicht lesbar, ausdrücklich gesetztes altes Modell.
+- Datenbank (Cloud, kein Code): `VACUUM (FULL, ANALYZE)` für die Tabellen der Scan-Fotos und der Alarmbilder, je unter einer Sekunde. Scan-Fotos 3.122 MB auf 1,6 MB, Alarmbilder 34 MB auf 32 kB, Datenbank 5.662 MB auf 2.507 MB. Die Personen-Sichtungen (1.901 MB bei 717 MB Bildern) folgen in der Nacht nach dem Löschlauf, weil ein Upload so lange wartet.
+- Freigaben für die Bewohner pflegt der Betreiber selbst (Personen, Liste Freigabe, mit Foto); an Regeln und Kamera-Einstellungen ändert sich nichts.
+
+**Messpunkte**
+
+- Hub-Log nach dem Update: „Bildmodell arbeitet vorerst mit …“, „lade Modell …“, „Modell … geladen“, „Bildmodell umgestellt auf …“. Steht stattdessen „Wechsel … noch nicht gelungen“, nennt die Zeile den Grund.
+- Zeitzeilen des Wächters, eine Woche gegen die Woche davor: kein Denktext, kein `done_reason length`, Aufruf im Median unter 17,4 s, Auslöser bis Urteil im Median unter 30 s (vorher 46 s), `camera.sentinel_model_ctx` und `camera.sentinel_verdict_late` fallen.
+- Urteile: Alarme je Tag (vorher 20), Anteil „Verhalten wirkt verdächtig“ und „niemand im Bild“. Ein Modell ohne Denkschritt kann anders urteilen; steigen die Alarme deutlich oder fehlen welche, zurück mit `HUB_AGENT_VISION_MODEL=qwen3-vl:8b`.
+- Alarme „Niemand eingestempelt“ an der Kamera mit den meisten Alarmen (50 in drei Tagen), sobald die Freigaben angelegt sind. Eine Freigabe beruhigt nur, wenn das Gesicht sicher erkannt wird.
+
+**Bewusst offen**
+
+- Die übrigen Punkte des Eintrags davor (Nachtgrenze für Eingestempelte, Aufbewahrung des Hub-Logs): unverändert.
+- `HUB_AGENT_VISION_NUM_PREDICT` als Sicherheitsnetz erst setzen, wenn die Zeitzeilen der Instruct-Ausgabe eine Woche vorliegen.

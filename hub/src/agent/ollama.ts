@@ -12,6 +12,16 @@
  * wieder passieren.
  */
 import { noteModelWork } from "./ai-load.js";
+import {
+  interimLine,
+  modelInstalled,
+  pickVisionModel,
+  switchFailedLine,
+  switchedLine,
+  visionFallbackModels,
+  visionModelWanted,
+  visionSwitchDue,
+} from "./vision-model-rules.js";
 import { visionErrorText } from "./vision-rules.js";
 import {
   answerCutOff,
@@ -111,6 +121,23 @@ async function hasModel(model = AGENT_MODEL): Promise<boolean> {
   const body = (await res.json()) as { models?: Array<{ name: string; model?: string }> };
   const want = model.includes(":") ? model : `${model}:latest`;
   return (body.models ?? []).some((m) => m.name === want || m.model === want);
+}
+
+/**
+ * Namen aller Modelle, die bei Ollama auf der Platte liegen. Antwortet die
+ * Liste nicht, ist das ein Fehler und keine leere Liste: Sonst hielte der Hub
+ * ein vorhandenes Bildmodell fuer fehlend und wartete auf einen Download.
+ */
+async function installedModels(): Promise<string[]> {
+  const res = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(5_000) });
+  if (!res.ok) throw new Error(`Ollama: Modellliste nicht lesbar (HTTP ${res.status})`);
+  const body = (await res.json()) as { models?: Array<{ name?: unknown; model?: unknown }> };
+  const names: string[] = [];
+  for (const m of body.models ?? []) {
+    if (typeof m.name === "string") names.push(m.name);
+    if (typeof m.model === "string") names.push(m.model);
+  }
+  return names;
 }
 
 /**
@@ -274,12 +301,19 @@ export function refreshLoadedModel(): void {
 
 /**
  * Bildmodell fuer Kamerabilder und Fotos (~6 GB, passt neben das Chatmodell).
- * `qwen3-vl:8b` ist in der Ollama-Bibliothek die Thinking-Ausgabe (gleicher
- * Digest wie `qwen3-vl:8b-thinking`); die Instruct-Ausgabe heisst
- * `qwen3-vl:8b-instruct`. Ob ein Denktext anfaellt, zeigt die Zeitzeile des
- * Waechters (vision-timing-rules.ts).
+ * Vorgabe ist die Instruct-Ausgabe `qwen3-vl:8b-instruct`: Sie antwortet ohne
+ * Denkschritt. `qwen3-vl:8b` ist in der Ollama-Bibliothek die Thinking-Ausgabe
+ * (gleicher Digest wie `qwen3-vl:8b-thinking`) und schrieb trotz think:false
+ * vor jeder Antwort einen Denktext. Ob ein Denktext anfaellt, zeigt die
+ * Zeitzeile des Waechters (vision-timing-rules.ts).
+ *
+ * VISION_MODEL ist das gewuenschte Modell. Liegt es noch nicht auf der Platte,
+ * aber eines aus VISION_FALLBACKS, arbeitet der Hub vorerst damit weiter und
+ * laedt das gewuenschte im Hintergrund (vision-model-rules.ts); womit gerade
+ * gearbeitet wird, steht in VISION.model.
  */
-export const VISION_MODEL = process.env.HUB_AGENT_VISION_MODEL?.trim() || "qwen3-vl:8b";
+export const VISION_MODEL = visionModelWanted(process.env.HUB_AGENT_VISION_MODEL);
+const VISION_FALLBACKS = visionFallbackModels(process.env.HUB_AGENT_VISION_FALLBACK_MODELS, VISION_MODEL);
 const VISION_KEEP_ALIVE = process.env.HUB_AGENT_VISION_KEEP_ALIVE?.trim() || "10m";
 /** Kontextfenster des Bildmodells in Token (Bild, Prompt und Antwort zusammen). */
 export const VISION_NUM_CTX = 8192;
@@ -300,7 +334,10 @@ export const VISION = {
   installing: false,
   /** Woran das Bereitstellen zuletzt gescheitert ist. */
   error: null as string | null,
+  /** Mit diesem Modell wird gerade gearbeitet: das gewuenschte oder vorerst ein vorhandenes anderes. */
   model: VISION_MODEL,
+  /** Das gewuenschte Modell wird im Hintergrund geladen; gearbeitet wird so lange mit `model`. */
+  switching: false,
   lastMs: null as number | null,
   /** Gescheiterte Aufrufe in Folge (askVision); der erste gelungene setzt auf 0. */
   failStreak: 0,
@@ -325,22 +362,31 @@ let visionPullAnnounced = false;
 let numPredictAnnounced = false;
 
 /**
- * Bildmodell bereitstellen: Ollama muss antworten, das Modell wird geladen,
- * wenn es fehlt. Laeuft schon ein Versuch, kommt sofort false zurueck (nie
- * zwei Downloads zugleich). Woran es scheitert, steht in VISION.error und im
- * Log, dort nur, wenn sich der Grund aendert.
+ * Bildmodell bereitstellen: Ollama muss antworten. Liegt das gewuenschte
+ * Modell auf der Platte, wird damit gearbeitet. Fehlt es, aber ein anderes aus
+ * VISION_FALLBACKS ist da, arbeitet der Hub vorerst damit und laedt das
+ * gewuenschte im Hintergrund (startVisionSwitch); ist gar keins da, wird das
+ * gewuenschte geladen und so lange gewartet. Laeuft schon ein Versuch, kommt
+ * sofort false zurueck (nie zwei Downloads zugleich). Woran es scheitert,
+ * steht in VISION.error und im Log, dort nur, wenn sich der Grund aendert.
  */
 export async function ensureVisionModel(): Promise<boolean> {
-  if (VISION.ready) return true;
+  if (VISION.ready) {
+    // Vorerst mit einem anderen Modell bereit: den Wechsel nachholen, wenn er faellig ist.
+    startVisionSwitch();
+    return true;
+  }
   if (VISION.installing || !VISION.enabled) return false;
   VISION.installing = true;
   try {
     if (!(await serverUp())) throw new Error(`Ollama antwortet nicht unter ${OLLAMA_URL}`);
-    if (!(await hasModel(VISION_MODEL))) {
+    const pick = pickVisionModel(VISION_MODEL, VISION_FALLBACKS, await installedModels());
+    if (pick.model === null) {
       const quiet = visionPullAnnounced;
       visionPullAnnounced = true;
       await pullModel(VISION_MODEL, { quiet });
     }
+    VISION.model = pick.model ?? VISION_MODEL;
     setVisionReady(true);
     VISION.error = null;
     visionPullAnnounced = false;
@@ -349,7 +395,11 @@ export async function ensureVisionModel(): Promise<boolean> {
       const limitText = numPredictText(process.env.HUB_AGENT_VISION_NUM_PREDICT, VISION_NUM_PREDICT);
       if (limitText) log(`Assistent: Bildmodell: ${limitText}`);
     }
-    recordHubEvent({ kind: "system", severity: "info", where: "Assistent", title: `Bildmodell bereit (${VISION_MODEL})` });
+    recordHubEvent({ kind: "system", severity: "info", where: "Assistent", title: `Bildmodell bereit (${VISION.model})` });
+    if (pick.interim) {
+      log(interimLine(VISION.model, VISION_MODEL));
+      startVisionSwitch();
+    }
     return true;
   } catch (e) {
     const error = e instanceof Error ? e.message.split("\n")[0] : String(e);
@@ -358,6 +408,90 @@ export async function ensureVisionModel(): Promise<boolean> {
     return false;
   } finally {
     VISION.installing = false;
+  }
+}
+
+/** Beginn des letzten Wechsel-Versuchs auf das gewuenschte Bildmodell; null = noch keiner. */
+let visionSwitchTriedAt: number | null = null;
+/** Woran der Wechsel zuletzt gescheitert ist (im Log steht nur ein geaenderter Grund). */
+let visionSwitchError: string | null = null;
+/** Die Zeile „lade Modell“ fuer den Wechsel steht seit dem letzten Erfolg schon im Log. */
+let visionSwitchAnnounced = false;
+
+/**
+ * Wechsel auf das gewuenschte Bildmodell im Hintergrund, waehrend der Hub mit
+ * dem bisherigen weiterarbeitet: laden, einmal kurz aufrufen (probeVisionModel)
+ * und erst dann umstellen. Scheitert etwas davon, bleibt es beim bisherigen
+ * Modell; der naechste Versuch beginnt fruehestens nach 30 Minuten mit der
+ * naechsten Bewertung (vision-model-rules.ts, visionSwitchDue). Wartet nie auf
+ * das Ergebnis.
+ */
+function startVisionSwitch(): void {
+  if (!VISION.enabled) return;
+  const now = Date.now();
+  if (!visionSwitchDue({ current: VISION.model, wanted: VISION_MODEL, running: VISION.switching, lastTryAt: visionSwitchTriedAt, now })) return;
+  VISION.switching = true;
+  visionSwitchTriedAt = now;
+  const from = VISION.model;
+  void (async () => {
+    try {
+      if (!modelInstalled(await installedModels(), VISION_MODEL)) {
+        const quiet = visionSwitchAnnounced;
+        visionSwitchAnnounced = true;
+        await pullModel(VISION_MODEL, { quiet });
+      }
+      await probeVisionModel(VISION_MODEL);
+      VISION.model = VISION_MODEL;
+      visionSwitchError = null;
+      visionSwitchAnnounced = false;
+      log(switchedLine(VISION_MODEL, from));
+      recordHubEvent({ kind: "system", severity: "info", where: "Assistent", title: `Bildmodell umgestellt (${VISION_MODEL})`, detail: `vorher ${from}` });
+      // Das bisherige Modell sofort aus dem Speicher nehmen, statt es bis zum Ablauf von keep_alive daneben zu halten.
+      void unloadModel(from);
+    } catch (e) {
+      const error = visionErrorText(e);
+      if (error !== visionSwitchError) log(switchFailedLine(VISION_MODEL, from, error));
+      visionSwitchError = error;
+    } finally {
+      VISION.switching = false;
+    }
+  })();
+}
+
+/**
+ * Ein kurzer Aufruf ohne Bild, mit denselben Angaben wie die Bewertungen des
+ * Waechters (think, format, num_ctx): Das Modell laesst sich laden und nimmt
+ * die Anfrage an. Erst danach stellt der Hub darauf um. Derselbe num_ctx
+ * heisst auch: Die erste Bewertung muss das Modell nicht noch einmal laden.
+ */
+async function probeVisionModel(model: string): Promise<void> {
+  const res = await fetch(`${OLLAMA_URL}/api/chat`, {
+    method: "POST",
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: 'Antworte nur mit dem JSON-Objekt {"ok": true}.' }],
+      stream: false,
+      think: false,
+      format: "json",
+      keep_alive: VISION_KEEP_ALIVE,
+      options: { temperature: 0.1, num_ctx: VISION_NUM_CTX, num_predict: 32 },
+    }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as { message?: { content?: string }; error?: string };
+  if (!res.ok || !body.message) throw new Error(body.error ?? `Ollama HTTP ${res.status}`);
+}
+
+/** Ein Modell sofort aus dem Speicher nehmen (Ollama: leere Anfrage mit keep_alive 0). Gelingt es nicht, laeuft keep_alive einfach ab. */
+async function unloadModel(model: string): Promise<void> {
+  try {
+    await fetch(`${OLLAMA_URL}/api/generate`, {
+      method: "POST",
+      body: JSON.stringify({ model, keep_alive: 0 }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    /* bleibt bis zum Ablauf von keep_alive im Speicher */
   }
 }
 
@@ -418,7 +552,7 @@ async function callVision(jpeg: Buffer, prompt: string, json: boolean): Promise<
   const res = await fetch(`${OLLAMA_URL}/api/chat`, {
     method: "POST",
     body: JSON.stringify({
-      model: VISION_MODEL,
+      model: VISION.model,
       messages: [{ role: "user", content: prompt, images: [jpeg.toString("base64")] }],
       stream: false,
       think: false,
