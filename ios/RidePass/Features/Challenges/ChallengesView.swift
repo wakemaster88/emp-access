@@ -94,12 +94,12 @@ private struct ChallengeCard: View {
 
     var body: some View {
         Card(spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
+            SplitRow(alignment: .top, gap: 28, trailingFirst: true) {
                 Text(challenge.name)
                     .displayStyle(28)
                     .foregroundStyle(palette.text)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
+            } trailing: {
                 PillView(text: challenge.pill.text, tone: challenge.pill.tone)
             }
             if let description = challenge.description, !description.isEmpty {

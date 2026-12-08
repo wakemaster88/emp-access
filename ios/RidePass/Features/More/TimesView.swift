@@ -52,7 +52,7 @@ struct TimesView: View {
             }
             calendar(times, month)
             if let today = month.todayText, !today.isEmpty {
-                Text(today)
+                Text(today.keepingTimesTogether)
                     .appFont(14, .semibold)
                     .foregroundStyle(palette.soft)
             }

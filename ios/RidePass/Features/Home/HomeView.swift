@@ -100,19 +100,18 @@ private struct HomeHero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 12) {
-                Label(home.location, systemImage: "mappin.and.ellipse")
-                    .appFont(12, .semibold)
-                    .tracking(1)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.white.opacity(0.85))
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                if let air = home.temps.air {
-                    temp("Luft", air)
+            // Passen Ort und Temperaturen nicht nebeneinander (große Schrift), stehen sie untereinander.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 12) {
+                    place
+                    Spacer(minLength: 8)
+                    temps
                 }
-                if let water = home.temps.water {
-                    temp("Wasser", water)
+                VStack(alignment: .leading, spacing: 4) {
+                    place
+                    HStack(spacing: 12) {
+                        temps
+                    }
                 }
             }
             Text(home.greeting)
@@ -130,6 +129,24 @@ private struct HomeHero: View {
         .padding(.bottom, 46)
         .background(HeroBackground())
         .padding(.horizontal, -16)
+    }
+
+    private var place: some View {
+        Label(home.location, systemImage: "mappin.and.ellipse")
+            .appFont(12, .semibold)
+            .tracking(1)
+            .textCase(.uppercase)
+            .foregroundStyle(Color.white.opacity(0.85))
+            .lineLimit(1)
+    }
+
+    @ViewBuilder private var temps: some View {
+        if let air = home.temps.air {
+            temp("Luft", air)
+        }
+        if let water = home.temps.water {
+            temp("Wasser", water)
+        }
     }
 
     private func temp(_ label: String, _ value: String) -> some View {

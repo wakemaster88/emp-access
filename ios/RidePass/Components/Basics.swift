@@ -23,6 +23,63 @@ struct Card<Content: View>: View {
     }
 }
 
+/// Zeile mit zwei Teilen: links der Haupttext, rechts eine Angabe. Bei sehr großer Schrift
+/// (Bedienungshilfen-Größen) stehen beide untereinander, sonst bricht ein langes Wort mitten
+/// im Wort um.
+struct SplitRow<Leading: View, Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let alignment: VerticalAlignment
+    private let gap: CGFloat
+    private let trailingFirst: Bool
+    private let leading: Leading
+    private let trailing: Trailing
+
+    /// `gap` ist der Mindestabstand nebeneinander; `trailingFirst` stellt die Angabe im Stapel
+    /// über den Haupttext (für Marken wie „noch 6 Tage“).
+    init(
+        alignment: VerticalAlignment = .firstTextBaseline,
+        gap: CGFloat = 8,
+        trailingFirst: Bool = false,
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.alignment = alignment
+        self.gap = gap
+        self.trailingFirst = trailingFirst
+        self.leading = leading()
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                if trailingFirst {
+                    trailing
+                }
+                leading
+                if !trailingFirst {
+                    trailing
+                }
+            }
+        } else {
+            HStack(alignment: alignment, spacing: 0) {
+                leading
+                Spacer(minLength: gap)
+                trailing
+            }
+        }
+    }
+}
+
+extension String {
+    /// Hält Uhrzeiten zusammen: kein Umbruch nach dem Bis-Strich und vor „Uhr“
+    /// („12–16 Uhr“ bleibt in einer Zeile).
+    var keepingTimesTogether: String {
+        replacingOccurrences(of: "–", with: "–\u{2060}")
+            .replacingOccurrences(of: " Uhr", with: "\u{00A0}Uhr")
+    }
+}
+
 /// Überschrift eines Abschnitts zwischen den Karten.
 struct SectionLabel: View {
     @Environment(\.palette) private var palette

@@ -95,6 +95,7 @@ struct LegalFooter: View {
 struct DeleteAccountSection: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     let info: Profile.DeleteAccount
 
     @State private var open = DeleteAccountSection.startsOpen
@@ -150,22 +151,33 @@ struct DeleteAccountSection: View {
             if let error {
                 MessageView(text: error, isError: true)
             }
-            HStack(spacing: 8) {
-                Button(busy ? "Einen Moment …" : info.confirmLabel) {
-                    remove()
+            // Bei sehr großer Schrift stehen die Tasten untereinander, nebeneinander bricht „Abbrechen“ um.
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 8) {
+                    buttons
                 }
-                .buttonStyle(.appDanger)
-                .disabled(busy || (info.needsPassword && password.isEmpty))
-                Button(info.cancelLabel) {
-                    open = false
-                    error = nil
-                    password = ""
+            } else {
+                HStack(spacing: 8) {
+                    buttons
                 }
-                .buttonStyle(.appGhost)
-                .disabled(busy)
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.danger.opacity(0.7), lineWidth: 1))
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button(busy ? "Einen Moment …" : info.confirmLabel) {
+            remove()
+        }
+        .buttonStyle(.appDanger)
+        .disabled(busy || (info.needsPassword && password.isEmpty))
+        Button(info.cancelLabel) {
+            open = false
+            error = nil
+            password = ""
+        }
+        .buttonStyle(.appGhost)
+        .disabled(busy)
     }
 
     private func list(_ title: String, _ lines: [String]) -> some View {

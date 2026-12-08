@@ -7,6 +7,7 @@ struct UnlockView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var index = 0
     @State private var shown = false
 
@@ -96,21 +97,39 @@ struct UnlockView: View {
 
     @ViewBuilder private var stats: some View {
         if let items = model.home?.unlockStats, !items.isEmpty {
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(items, id: \.self) { item in
-                    VStack(spacing: 2) {
-                        Text(item.value)
-                            .displayStyle(26)
-                            .foregroundStyle(palette.text)
-                        Text(item.label)
-                            .appFont(12)
-                            .foregroundStyle(palette.muted)
-                            .multilineTextAlignment(.center)
+            if typeSize.isAccessibilitySize {
+                // Sehr große Schrift: drei Spalten sind zu schmal für „Besuchstage“, also Zeilen.
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(items, id: \.self) { item in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(item.value)
+                                .displayStyle(26)
+                                .foregroundStyle(palette.text)
+                            Text(item.label)
+                                .appFont(12)
+                                .foregroundStyle(palette.muted)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .frame(maxWidth: .infinity)
                 }
+                .padding(.vertical, 4)
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(items, id: \.self) { item in
+                        VStack(spacing: 2) {
+                            Text(item.value)
+                                .displayStyle(26)
+                                .foregroundStyle(palette.text)
+                            Text(item.label)
+                                .appFont(12)
+                                .foregroundStyle(palette.muted)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.vertical, 4)
             }
-            .padding(.vertical, 4)
         }
     }
 
@@ -140,17 +159,17 @@ struct UnlockView: View {
     }
 
     private func nextGoal(_ next: Award) -> some View {
-        HStack(spacing: 12) {
+        // Ein Text statt zwei nebeneinander: bei großer Schrift bricht er um, statt beide zu kürzen.
+        let label: Text = Text("Nächstes Ziel:").foregroundStyle(palette.muted)
+        let name: Text = Text(next.name).fontWeight(.bold).foregroundStyle(palette.text)
+        return HStack(spacing: 12) {
             BadgeView(badge: next.badge, size: 46)
                 .saturation(0.4)
                 .opacity(0.85)
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
-                    Text("Nächstes Ziel:").foregroundStyle(palette.muted)
-                    Text(next.name).fontWeight(.bold).foregroundStyle(palette.text)
-                }
-                .appFont(13)
-                .lineLimit(1)
+                Text("\(label) \(name)")
+                    .appFont(13)
+                    .lineLimit(2)
                 if next.countable {
                     ProgressBar(percent: next.percent, height: 6)
                 }

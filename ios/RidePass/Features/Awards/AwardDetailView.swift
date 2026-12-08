@@ -44,7 +44,7 @@ private struct AwardDetail: View {
     let award: Award
     let home: Home
     /// Breite einer Stufe der Reihe; wächst mit der Textgröße, damit die Namen Platz haben.
-    @ScaledMetric(relativeTo: .body) private var ladderWidth: CGFloat = 104
+    @ScaledMetric(relativeTo: .body) private var ladderWidth: CGFloat = 116
 
     /// Die Reihe: gleiche Zählart im gleichen Zeitraum, vom kleinsten zum größten Ziel.
     private var ladder: [Award] {
@@ -208,6 +208,7 @@ private struct AwardDetail: View {
                     Text(goal)
                         .appFont(12)
                         .foregroundStyle(palette.muted)
+                        .multilineTextAlignment(.center)
                 }
                 if let short = step.voucherShort {
                     Text(short)

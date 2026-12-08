@@ -197,7 +197,7 @@ struct OpeningRow: View {
                 Image(systemName: "clock")
                     .appFont(15, .semibold)
                     .foregroundStyle(opening.open ? palette.accentSoft : palette.muted)
-                Text(opening.text)
+                Text(opening.text.keepingTimesTogether)
                     .appFont(14, .medium)
                     .foregroundStyle(opening.open ? palette.text : palette.soft)
                     .multilineTextAlignment(.leading)
@@ -247,11 +247,11 @@ struct OfferCard: View {
 
     var body: some View {
         Card(spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
+            SplitRow {
                 Text(offer.title)
                     .appFont(15, .bold)
                     .foregroundStyle(palette.text)
-                Spacer(minLength: 8)
+            } trailing: {
                 if let until = offer.untilText {
                     Text(until)
                         .appFont(12)
@@ -464,11 +464,11 @@ struct SeasonCard: View {
         }
         Card(spacing: 8) {
             if let level = season.levelName {
-                HStack(alignment: .firstTextBaseline) {
+                SplitRow {
                     Text(level)
                         .displayStyle(28)
                         .foregroundStyle(palette.text)
-                    Spacer(minLength: 8)
+                } trailing: {
                     if let next = season.nextText {
                         Text(next)
                             .appFont(13)
