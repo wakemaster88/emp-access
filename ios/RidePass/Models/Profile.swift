@@ -58,6 +58,32 @@ struct Profile: Decodable {
         let passkeys: Int
     }
 
+    /// Verweis unter „Rechtliches und Hilfe“: `help` (Mail oder Website), `privacy`, `imprint`.
+    struct Link: Decodable, Identifiable, Hashable {
+        let id: String
+        let label: String
+        let url: String
+    }
+
+    /// Sätze zu „App-Konto löschen“; der Server liefert sie nur im eigenen Profil.
+    struct DeleteAccount: Decodable {
+        let title: String
+        let question: String
+        let intro: String
+        let deletesTitle: String
+        let deletes: [String]
+        let keepsTitle: String
+        let keeps: [String]
+        /// Hinweis für Erwachsene einer Familie.
+        let familyNote: String?
+        let after: String
+        let passwordLabel: String
+        let confirmLabel: String
+        let cancelLabel: String
+        let doneText: String
+        let needsPassword: Bool
+    }
+
     let version: Int
     let relation: String
     let person: Person
@@ -70,6 +96,9 @@ struct Profile: Decodable {
     let family: Family?
     let security: Security?
     let note: String?
+    /// Neuere Felder sind optional, damit die App auch ältere Antworten liest.
+    let links: [Link]?
+    let deleteAccount: DeleteAccount?
 
     var isSelf: Bool { relation == "self" }
 }
@@ -140,6 +169,8 @@ struct Times: Decodable {
         let listTitle: String
         let list: [ListDay]
         let listEmptyText: String?
+        /// „Heute geschlossen. Nächster Tag: …“, nur wenn heute zu ist.
+        let todayText: String?
     }
 
     let version: Int

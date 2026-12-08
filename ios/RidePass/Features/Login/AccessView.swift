@@ -19,7 +19,7 @@ struct AccessView: View {
                         .foregroundStyle(palette.text)
                     if !access.text.isEmpty {
                         Text(access.text)
-                            .font(.system(size: 15))
+                            .appFont(15)
                             .foregroundStyle(palette.soft)
                     }
                     switch access.access {
@@ -34,7 +34,7 @@ struct AccessView: View {
                 Button("Anderes Konto") {
                     model.forget()
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .appFont(14, .semibold)
                 .foregroundStyle(palette.link)
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -55,7 +55,7 @@ struct PasswordField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.soft)
+            Text(title).appFont(13, .semibold).foregroundStyle(palette.soft)
             HStack(spacing: 0) {
                 Group {
                     if visible {
@@ -76,7 +76,7 @@ struct PasswordField: View {
                 }
                 .accessibilityLabel(visible ? "Passwort verbergen" : "Passwort anzeigen")
             }
-            .font(.system(size: 16))
+            .appFont(16)
             .foregroundStyle(palette.text)
             .padding(.leading, 14)
             .frame(minHeight: 48)
@@ -96,10 +96,10 @@ private struct SetupCard: View {
 
     var body: some View {
         Card(spacing: 12) {
-            Text("Passwort festlegen").font(.system(size: 15, weight: .bold)).foregroundStyle(palette.text)
+            Text("Passwort festlegen").appFont(15, .bold).foregroundStyle(palette.text)
             PasswordField(title: "Neues Passwort", text: $password, isNew: true)
             Text("Mindestens 8 Zeichen. Später kannst du im Profil auch einen Passkey einrichten.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
             if let error {
                 MessageView(text: error, isError: true)
@@ -168,12 +168,12 @@ private struct SignInCard: View {
 
     @ViewBuilder private var forgot: some View {
         Card(spacing: 10) {
-            Text("Passwort vergessen?").font(.system(size: 15, weight: .bold)).foregroundStyle(palette.text)
+            Text("Passwort vergessen?").appFont(15, .bold).foregroundStyle(palette.text)
             if resetSent {
                 MessageView(text: "Der Link ist unterwegs. Leg damit ein neues Passwort fest und melde dich hier an.")
             } else if let mail = access.maskedEmail {
                 Text("Wir schicken dir einen Link an \(mail). Damit legst du ein neues Passwort fest.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
                 Button("Link schicken") {
                     run(clearPassword: false) {
@@ -185,7 +185,7 @@ private struct SignInCard: View {
                 .disabled(busy)
             } else {
                 Text("Zu diesem Zugang ist keine E-Mail-Adresse hinterlegt. An der Kasse setzen wir ihn dir gern zurück.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
         }

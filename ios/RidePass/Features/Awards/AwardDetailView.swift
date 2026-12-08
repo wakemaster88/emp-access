@@ -14,7 +14,7 @@ struct AwardDetailView: View {
             } else if model.home != nil {
                 Card {
                     Text("Diesen Award gibt es nicht mehr.")
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                 }
             } else {
@@ -43,6 +43,8 @@ private struct AwardDetail: View {
     @Environment(\.palette) private var palette
     let award: Award
     let home: Home
+    /// Breite einer Stufe der Reihe; wächst mit der Textgröße, damit die Namen Platz haben.
+    @ScaledMetric(relativeTo: .body) private var ladderWidth: CGFloat = 116
 
     /// Die Reihe: gleiche Zählart im gleichen Zeitraum, vom kleinsten zum größten Ziel.
     private var ladder: [Award] {
@@ -65,7 +67,7 @@ private struct AwardDetail: View {
                 ProgressBar(percent: award.percent, height: 14)
                 if let note = award.progressNote {
                     Text(note)
-                        .font(.system(size: 12.5))
+                        .appFont(12.5)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -74,7 +76,7 @@ private struct AwardDetail: View {
             Card {
                 Text("So holst du ihn").eyebrowStyle(palette.muted)
                 Text(how)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
         }
@@ -85,11 +87,11 @@ private struct AwardDetail: View {
             Card {
                 Text("Dein Skill").eyebrowStyle(palette.muted)
                 Text(skill)
-                    .font(.system(size: 17, weight: .bold))
+                    .appFont(17, .bold)
                     .foregroundStyle(palette.text)
                 if let note = award.skillNote {
                     Text(note)
-                        .font(.system(size: 12.5))
+                        .appFont(12.5)
                         .foregroundStyle(palette.muted)
                 }
                 if award.unlocked {
@@ -103,20 +105,30 @@ private struct AwardDetail: View {
             Card {
                 Text("Dazu gibt es").eyebrowStyle(palette.muted)
                 Text(bonus)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
         }
         if ladder.count > 1 {
             SectionLabel("Die Reihe")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(ladder) { step in
-                        ladderStep(step)
+            // Die Reihe beginnt beim Award dieser Seite, nicht ganz links.
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(ladder) { step in
+                            ladderStep(step)
+                                .id(step.id)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                }
+                .onAppear {
+                    let current = award.id
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(current, anchor: .center)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
             }
             .padding(.horizontal, -16)
         }
@@ -130,10 +142,10 @@ private struct AwardDetail: View {
                 .padding(.top, 8)
             HStack(spacing: 6) {
                 if !award.unlocked {
-                    Image(systemName: "lock.fill").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "lock.fill").appFont(12, .bold)
                 }
                 Text(award.unlocked ? "Freigeschaltet am \(award.awardedDay ?? "")" : "Noch gesperrt")
-                    .font(.system(size: 12, weight: .semibold))
+                    .appFont(12, .semibold)
             }
             .foregroundStyle(award.unlocked ? palette.accentSoft : palette.muted)
             .padding(.horizontal, 12)
@@ -147,7 +159,7 @@ private struct AwardDetail: View {
                 .foregroundStyle(palette.text)
                 .multilineTextAlignment(.center)
             Text(award.text)
-                .font(.system(size: 15))
+                .appFont(15)
                 .foregroundStyle(palette.muted)
                 .multilineTextAlignment(.center)
         }
@@ -159,17 +171,17 @@ private struct AwardDetail: View {
         Card {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "gift.fill")
-                    .font(.system(size: 20))
+                    .appFont(20)
                     .foregroundStyle(palette.accent)
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Dein Gutschein").eyebrowStyle(palette.muted)
                     Text(label)
-                        .font(.system(size: 17, weight: .bold))
+                        .appFont(17, .bold)
                         .foregroundStyle(palette.text)
                     if let note = award.rewardNote {
                         Text(note)
-                            .font(.system(size: 12.5))
+                            .appFont(12.5)
                             .foregroundStyle(palette.muted)
                     }
                     if award.unlocked, let voucher = award.voucher, voucher.state == "open" {
@@ -188,24 +200,25 @@ private struct AwardDetail: View {
             VStack(spacing: 4) {
                 BadgeView(badge: step.badge, locked: !step.unlocked, size: 58, noLock: true)
                 Text(step.name)
-                    .font(.system(size: 12, weight: .bold))
+                    .appFont(12, .bold)
                     .foregroundStyle(palette.text)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 if let goal = step.goalText {
                     Text(goal)
-                        .font(.system(size: 11))
+                        .appFont(12)
                         .foregroundStyle(palette.muted)
+                        .multilineTextAlignment(.center)
                 }
                 if let short = step.voucherShort {
                     Text(short)
-                        .font(.system(size: 11, weight: .bold))
+                        .appFont(12, .bold)
                         .foregroundStyle(palette.accent)
                         .lineLimit(1)
                 }
             }
             .padding(8)
-            .frame(width: 104)
+            .frame(width: ladderWidth)
             .frame(maxHeight: .infinity, alignment: .top)
             .background(palette.card)
             .clipShape(RoundedRectangle(cornerRadius: 6))

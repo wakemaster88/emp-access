@@ -12,7 +12,7 @@ struct SkillsSection: View {
                 Text("Deine Skills").eyebrowStyle(palette.muted)
                 Spacer(minLength: 8)
                 Text(String(skills.count))
-                    .font(.system(size: 12, weight: .semibold))
+                    .appFont(12, .semibold)
                     .foregroundStyle(palette.muted)
             }
             .padding(.top, 6)
@@ -48,7 +48,7 @@ private struct SkillCard: View {
             }
             if let description = skill.description, !description.isEmpty {
                 Text(description)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
             if skill.isMusic && !skill.options.isEmpty {
@@ -58,12 +58,14 @@ private struct SkillCard: View {
                             option = item.key
                         } label: {
                             Text(item.name)
-                                .font(.system(size: 13, weight: .semibold))
+                                .appFont(13, .semibold)
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 36)
                                 .foregroundStyle(option == item.key ? palette.onAccent : palette.text)
                                 .background(option == item.key ? palette.accent : palette.line)
                                 .clipShape(Capsule())
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(option == item.key ? "\(item.name), ausgewählt" : item.name)
@@ -81,11 +83,11 @@ private struct SkillCard: View {
                 MessageView(text: message, isError: failed)
             } else if let block = skill.blockText {
                 Text(block)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
             Text(skill.sourceText)
-                .font(.system(size: 12))
+                .appFont(12)
                 .foregroundStyle(palette.muted)
         }
     }
@@ -105,6 +107,7 @@ private struct SkillCard: View {
                 )
                 message = result.text ?? "Läuft."
                 failed = false
+                Haptics.success()
                 await model.refreshHome(force: true)
             } catch let error as APIError where !error.needsLogin {
                 message = error.status == 0 ? "Keine Verbindung. Versuch es gleich noch einmal." : error.message

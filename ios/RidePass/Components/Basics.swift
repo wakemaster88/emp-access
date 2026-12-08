@@ -23,6 +23,63 @@ struct Card<Content: View>: View {
     }
 }
 
+/// Zeile mit zwei Teilen: links der Haupttext, rechts eine Angabe. Bei sehr großer Schrift
+/// (Bedienungshilfen-Größen) stehen beide untereinander, sonst bricht ein langes Wort mitten
+/// im Wort um.
+struct SplitRow<Leading: View, Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let alignment: VerticalAlignment
+    private let gap: CGFloat
+    private let trailingFirst: Bool
+    private let leading: Leading
+    private let trailing: Trailing
+
+    /// `gap` ist der Mindestabstand nebeneinander; `trailingFirst` stellt die Angabe im Stapel
+    /// über den Haupttext (für Marken wie „noch 6 Tage“).
+    init(
+        alignment: VerticalAlignment = .firstTextBaseline,
+        gap: CGFloat = 8,
+        trailingFirst: Bool = false,
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.alignment = alignment
+        self.gap = gap
+        self.trailingFirst = trailingFirst
+        self.leading = leading()
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                if trailingFirst {
+                    trailing
+                }
+                leading
+                if !trailingFirst {
+                    trailing
+                }
+            }
+        } else {
+            HStack(alignment: alignment, spacing: 0) {
+                leading
+                Spacer(minLength: gap)
+                trailing
+            }
+        }
+    }
+}
+
+extension String {
+    /// Hält Uhrzeiten zusammen: kein Umbruch nach dem Bis-Strich und vor „Uhr“
+    /// („12–16 Uhr“ bleibt in einer Zeile).
+    var keepingTimesTogether: String {
+        replacingOccurrences(of: "–", with: "–\u{2060}")
+            .replacingOccurrences(of: " Uhr", with: "\u{00A0}Uhr")
+    }
+}
+
 /// Überschrift eines Abschnitts zwischen den Karten.
 struct SectionLabel: View {
     @Environment(\.palette) private var palette
@@ -49,7 +106,7 @@ struct PillView: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .semibold))
+            .appFont(12, .semibold)
             .lineLimit(1)
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
@@ -117,7 +174,7 @@ struct Skew: Shape {
     }
 }
 
-/// Tasten der App: schräg, 44 Punkt hoch. `kind` wie die Klassen der Web-App.
+/// Tasten der App: schräg, Tippfläche mindestens 44 Punkt hoch. `kind` wie die Klassen der Web-App.
 struct AppButtonStyle: ButtonStyle {
     enum Kind {
         case primary, ghost, accent, danger
@@ -143,7 +200,7 @@ private struct AppButtonBody: View {
 
     var body: some View {
         configuration.label
-            .font(.system(size: kind == .accent ? 16 : 15, weight: .bold))
+            .appFont(kind == .accent ? 16 : 15, .bold)
             .multilineTextAlignment(.center)
             .foregroundStyle(foreground)
             .padding(.horizontal, small ? 14 : 18)
@@ -152,6 +209,8 @@ private struct AppButtonBody: View {
             .background(Skew(angle: 10).fill(background))
             .overlay(Skew(angle: 10).stroke(border, lineWidth: 1))
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.5)
+            // Kleine Tasten bleiben optisch klein, die Tippfläche ist trotzdem 44 Punkt hoch.
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
     }
 
@@ -196,7 +255,7 @@ struct AppFieldStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .font(.system(size: 16))
+            .appFont(16)
             .foregroundStyle(palette.text)
             .tint(palette.accent)
             .padding(.horizontal, 14)
@@ -221,7 +280,7 @@ struct MessageView: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 14))
+            .appFont(14)
             .foregroundStyle(isError ? palette.danger : palette.accentSoft)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
@@ -241,7 +300,7 @@ struct ChevronRow<Content: View>: View {
             content()
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .bold))
+                .appFont(13, .bold)
                 .foregroundStyle(palette.muted)
         }
         .frame(minHeight: 44)
@@ -343,7 +402,7 @@ struct Chip: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13, weight: .medium))
+            .appFont(13, .medium)
             .foregroundStyle(palette.text)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)

@@ -39,7 +39,7 @@ struct ChallengesView: View {
         if list.challenges.isEmpty {
             Card {
                 Text(list.emptyText)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
         }
@@ -61,7 +61,7 @@ struct ChallengesView: View {
         if let hint = list.anonymousHint {
             Card {
                 Text(hint)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
                 if model.home?.isSelf == true {
                     Button("Zum Profil") { model.tab = .profile }
@@ -94,17 +94,17 @@ private struct ChallengeCard: View {
 
     var body: some View {
         Card(spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
+            SplitRow(alignment: .top, gap: 28, trailingFirst: true) {
                 Text(challenge.name)
                     .displayStyle(28)
                     .foregroundStyle(palette.text)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
+            } trailing: {
                 PillView(text: challenge.pill.text, tone: challenge.pill.tone)
             }
             if let description = challenge.description, !description.isEmpty {
                 Text(description)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
             prize
@@ -112,12 +112,12 @@ private struct ChallengeCard: View {
                 ProgressBar(percent: task.percent)
                 HStack(alignment: .firstTextBaseline) {
                     Text(task.text)
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(15, .bold)
                         .foregroundStyle(palette.text)
                     Spacer(minLength: 8)
                     if let side = task.sideText {
                         Text(side)
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundStyle(palette.muted)
                     }
                 }
@@ -135,23 +135,23 @@ private struct ChallengeCard: View {
         if let prize = challenge.prize {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "gift.fill")
-                    .font(.system(size: 18))
+                    .appFont(18)
                     .foregroundStyle(palette.accent)
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(prize.label).eyebrowStyle(palette.muted)
                     if let voucher = prize.voucher {
                         Text(voucher)
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(15, .bold)
                             .foregroundStyle(palette.text)
                     }
                     if let skill = prize.skill {
                         Text(skill)
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(15, .bold)
                             .foregroundStyle(palette.text)
                     }
                     Text(challenge.ruleText)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
                 Spacer(minLength: 0)
@@ -161,37 +161,52 @@ private struct ChallengeCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
         } else {
             Text(challenge.ruleText)
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
         }
     }
 
     private func rankingBlock(_ ranking: Challenge.Ranking) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            // Der eigene Stand zuerst und groß, darunter der Abstand nach vorn.
+            VStack(alignment: .leading, spacing: 3) {
                 Text(ranking.text)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(16, .bold)
                     .foregroundStyle(palette.text)
-                Spacer(minLength: 8)
-                Text(ranking.participantsText)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.muted)
+                if let gap = ranking.gapText, !gap.isEmpty {
+                    Text(gap)
+                        .appFont(14, .semibold)
+                        .foregroundStyle(palette.accent)
+                }
+                if ranking.gapText != ranking.participantsText {
+                    Text(ranking.participantsText)
+                        .appFont(13)
+                        .foregroundStyle(palette.muted)
+                }
             }
+            .accessibilityElement(children: .combine)
             VStack(spacing: 0) {
                 ForEach(ranking.rows.indices, id: \.self) { index in
                     let row = ranking.rows[index]
+                    if row.apart == true {
+                        Text("⋮")
+                            .appFont(14, .bold)
+                            .foregroundStyle(palette.muted)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
+                    }
                     HStack(spacing: 10) {
                         Text(String(row.rank))
                             .displayStyle(18)
                             .foregroundStyle(row.me ? palette.accent : palette.muted)
-                            .frame(width: 26, alignment: .leading)
+                            .frame(minWidth: 26, alignment: .leading)
                         Text(row.name)
-                            .font(.system(size: 14, weight: row.me ? .bold : .regular))
+                            .appFont(14, row.me ? .bold : .regular)
                             .foregroundStyle(palette.text)
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         Text(String(row.value))
-                            .font(.system(size: 14, weight: .bold))
+                            .appFont(14, .bold)
                             .foregroundStyle(row.me ? palette.accent : palette.soft)
                     }
                     .padding(.horizontal, 10)
@@ -199,6 +214,7 @@ private struct ChallengeCard: View {
                     .background(row.me ? palette.accentBg : Color.clear)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Platz \(row.rank), \(row.name), \(row.value)")
                 }
             }
         }

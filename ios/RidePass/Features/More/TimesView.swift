@@ -36,12 +36,14 @@ struct TimesView: View {
                             show(month: month.key, schedule: schedule.id)
                         } label: {
                             Text(schedule.name)
-                                .font(.system(size: 13, weight: .semibold))
+                                .appFont(13, .semibold)
                                 .padding(.horizontal, 13)
                                 .frame(minHeight: 36)
                                 .foregroundStyle(schedule.id == times.scheduleId ? palette.onAccent : palette.text)
                                 .background(schedule.id == times.scheduleId ? palette.accent : palette.line)
                                 .clipShape(Capsule())
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(schedule.id == times.scheduleId ? "\(schedule.name), ausgewählt" : schedule.name)
@@ -49,11 +51,16 @@ struct TimesView: View {
                 }
             }
             calendar(times, month)
+            if let today = month.todayText, !today.isEmpty {
+                Text(today.keepingTimesTogether)
+                    .appFont(14, .semibold)
+                    .foregroundStyle(palette.soft)
+            }
             SectionLabel(month.listTitle)
             if month.list.isEmpty {
                 Card {
                     Text(month.listEmptyText ?? "Kein Tag geplant.")
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                     if let next = month.next {
                         Button("Nächsten Monat ansehen") {
@@ -75,7 +82,7 @@ struct TimesView: View {
         } else {
             Card {
                 Text(times.emptyText ?? "Gerade sind keine Öffnungszeiten hinterlegt.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
         }
@@ -109,7 +116,7 @@ struct TimesView: View {
                 legend(palette.accentBg, palette.brand, "geöffnet")
                 legend(palette.accent.opacity(0.22), palette.accent, "Sondertag")
             }
-            .font(.system(size: 12))
+            .appFont(12)
             .foregroundStyle(palette.muted)
         }
     }
@@ -119,7 +126,7 @@ struct TimesView: View {
             if let target { show(month: target, schedule: schedule) }
         } label: {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .bold))
+                .appFont(15, .bold)
                 .foregroundStyle(palette.text)
                 .frame(width: 44, height: 44)
         }
@@ -141,26 +148,45 @@ struct TimesView: View {
     }
 
     private func dayCell(_ day: Times.Day) -> some View {
-        let fill: Color = !day.inMonth ? .clear : (day.exception ? palette.accent.opacity(0.22) : (day.open ? palette.accentBg : palette.bg))
-        let stroke: Color = day.today ? palette.accent : (day.inMonth && day.exception ? palette.accent.opacity(0.7) : (day.inMonth && day.open ? palette.brand : palette.line))
+        // Vergangene Tage sind gedämpft, bleiben aber lesbar: eigene Farben statt halber Deckkraft.
+        let gone = day.inMonth && day.past && !day.today
+        let fill: Color
+        if !day.inMonth {
+            fill = .clear
+        } else if day.exception {
+            fill = palette.accent.opacity(gone ? 0.10 : 0.22)
+        } else if day.open {
+            fill = palette.accentBg.opacity(gone ? 0.55 : 1)
+        } else {
+            fill = palette.bg
+        }
+        let stroke: Color
+        if day.today {
+            stroke = palette.accent
+        } else if day.inMonth && day.exception {
+            stroke = palette.accent.opacity(gone ? 0.35 : 0.7)
+        } else if day.inMonth && day.open && !gone {
+            stroke = palette.brand
+        } else {
+            stroke = palette.line
+        }
         return VStack(spacing: 1) {
             Text(String(day.day))
                 .font(.system(size: 13, weight: day.today ? .heavy : .semibold))
-                .foregroundStyle(day.inMonth ? palette.text : palette.muted.opacity(0.45))
+                .foregroundStyle(day.inMonth ? (gone ? palette.muted : palette.text) : palette.muted.opacity(0.45))
             if day.inMonth, day.open, let hours = day.hours {
                 Text(hours.replacingOccurrences(of: " und ", with: " "))
-                    .font(.system(size: 8.5, weight: .medium))
-                    .foregroundStyle(palette.accentSoft)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(gone ? palette.muted : palette.accentSoft)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44)
         .background(fill)
         .clipShape(RoundedRectangle(cornerRadius: 5))
         .overlay(RoundedRectangle(cornerRadius: 5).stroke(stroke, lineWidth: day.today ? 2 : 1).opacity(day.inMonth ? 1 : 0))
-        .opacity(day.inMonth && day.past && !day.today ? 0.55 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(day.label)
         .accessibilityHidden(!day.inMonth)
@@ -170,17 +196,17 @@ struct TimesView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.today ? "Heute" : day.label)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(day.today ? palette.accent : palette.text)
                 if let note = day.note, !note.isEmpty {
                     Text(note)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
             }
             Spacer(minLength: 8)
             Text(day.hoursText)
-                .font(.system(size: 14, weight: day.open ? .semibold : .regular))
+                .appFont(14, day.open ? .semibold : .regular)
                 .foregroundStyle(day.open ? palette.accentSoft : palette.muted)
         }
         .frame(minHeight: 44)

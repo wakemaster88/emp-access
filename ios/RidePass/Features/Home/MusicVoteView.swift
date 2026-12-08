@@ -69,20 +69,20 @@ struct MusicVoteView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "music.note")
-                    .font(.system(size: 15, weight: .semibold))
+                    .appFont(15, .semibold)
                     .foregroundStyle(palette.accentSoft)
                 Text(summary)
-                    .font(.system(size: 14, weight: .medium))
+                    .appFont(14, .medium)
                     .foregroundStyle(palette.text)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 HStack(spacing: 4) {
                     Text(view.myOption != nil ? "Deine Wahl" : (canVote ? "Abstimmen" : "Ansehen"))
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .bold))
+                        .appFont(12, .bold)
                         .rotationEffect(.degrees(expanded ? 180 : 0))
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundStyle(palette.link)
             }
             .padding(.horizontal, 12)
@@ -99,17 +99,17 @@ struct MusicVoteView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(canVote ? "Was soll laufen?" : "Die Fahrer wählen die Musik")
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 Spacer(minLength: 8)
                 Text(view.voters == 1 ? "1 Stimme" : "\(view.voters) Stimmen")
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundStyle(palette.muted)
             }
             if let next = parseServerDate(view.nextSwitchAt) {
                 TimelineView(.periodic(from: Date(), by: 1)) { timeline in
                     Text(roundText(next: next, now: timeline.date))
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.soft)
                 }
             }
@@ -121,11 +121,11 @@ struct MusicVoteView: View {
             }
             if let status {
                 Text(status)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
             Text(footer)
-                .font(.system(size: 12))
+                .appFont(12)
                 .foregroundStyle(palette.muted)
         }
     }
@@ -140,11 +140,11 @@ struct MusicVoteView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .heavy))
+                        .appFont(12, .heavy)
                         .foregroundStyle(palette.accent)
                         .opacity(mine ? 1 : 0)
                     Text(item.name)
-                        .font(.system(size: 15, weight: mine ? .bold : .medium))
+                        .appFont(15, mine ? .bold : .medium)
                         .foregroundStyle(palette.text)
                         .lineLimit(1)
                     Spacer(minLength: 8)
@@ -152,7 +152,7 @@ struct MusicVoteView: View {
                         PillView(text: "läuft")
                     }
                     Text(String(item.votes))
-                        .font(.system(size: 14, weight: .bold))
+                        .appFont(14, .bold)
                         .foregroundStyle(palette.soft)
                 }
                 ProgressBar(percent: percent, height: 6, color: mine ? palette.accent : palette.offer)
@@ -199,6 +199,7 @@ struct MusicVoteView: View {
             do {
                 let result: MusicVoteResponse = try await model.api.send("POST", model.path("music-vote"), body: VoteBody(option: next))
                 if let updated = result.view { fresh = updated }
+                Haptics.tap()
             } catch let failure as APIError where !failure.needsLogin {
                 error = failure.status == 0 ? "Keine Verbindung. Versuch es gleich nochmal." : failure.message
             } catch {

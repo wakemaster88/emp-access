@@ -115,6 +115,11 @@ const RIDER: RiderView = {
     next: { id: 4, name: "Saisonheld", metric: "VISIT_DAYS", period: "SEASON", threshold: 30, value: 22, reached: false, voucherLabel: null },
   },
   vouchers: [
+    // Läuft bald ab und steht deshalb vorn (die Reihenfolge kommt von `loadRider`).
+    {
+      id: 75, code: "GS-4C09D7E1", label: "1 Kaffee gratis", source: "Challenge November-Starts", state: "open",
+      expiresAt: day("2026-12-17"), redeemedAt: null, award: null,
+    },
     {
       id: 71, code: "GS-7F3A91C2", label: "10 % auf Leihmaterial", source: "Award Stammgast (2026)", state: "open",
       expiresAt: day("2026-12-31"), redeemedAt: null,
@@ -262,8 +267,11 @@ test("nativeHome: Startseite, Awards und Gutscheine in einer Antwort", () => {
   assert.deepEqual(home.awardsSummary.unlocked, 3);
   assert.deepEqual(home.earnedAwardIds, [3, 1, 7]);
   assert.equal(home.nextVoucherText, "");
-  assert.equal(home.vouchers.length, 2);
-  assert.equal(home.vouchers[0].code, "GS-7F3A91C2");
+  assert.equal(home.vouchers.length, 3);
+  assert.equal(home.vouchers[0].code, "GS-4C09D7E1");
+  assert.equal(home.vouchers[0].expiresSoon, true);
+  assert.equal(home.vouchers[1].expiresSoon, false);
+  assert.ok(home.vouchersSoonText);
   assert.equal(home.unlocks.length, 1);
   assert.equal(home.season.summary, "22 Besuchstage · 312 Starts · 3 Wochen in Serie");
   assert.equal(home.abo.kind, "active");

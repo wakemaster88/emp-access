@@ -37,13 +37,13 @@ struct ProfileView: View {
             Card {
                 HStack(alignment: .firstTextBaseline) {
                     Text(abo.name)
-                        .font(.system(size: 16, weight: .bold))
+                        .appFont(16, .bold)
                         .foregroundStyle(palette.text)
                     Spacer(minLength: 8)
                     PillView(text: abo.pillText, tone: abo.active ? "open" : "off")
                 }
                 Text(abo.text)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
                 if !abo.areas.isEmpty {
                     FlowLayout(spacing: 6) {
@@ -54,7 +54,9 @@ struct ProfileView: View {
                 }
             }
         }
-        if profile.kasseCode {
+        // „Abo fehlt?“ steht ohne aktives Abo oben, mit aktivem Abo am Ende.
+        let aboActive = profile.abo?.active == true
+        if profile.kasseCode && !aboActive {
             KasseCodeCard(reload: reload)
         }
         if profile.canEditNickname {
@@ -70,11 +72,27 @@ struct ProfileView: View {
         }
         if let note = profile.note {
             Text(note)
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
+        }
+        if profile.kasseCode && aboActive {
+            KasseCodeCard(reload: reload)
         }
         if profile.isSelf {
             LogoutSection()
+        }
+        Group {
+            if let links = profile.links, !links.isEmpty {
+                LegalSection(links: links)
+            }
+            if profile.isSelf, let info = profile.deleteAccount {
+                DeleteAccountSection(info: info)
+            }
+            Text("Ride Pass für iOS \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                .appFont(12)
+                .foregroundStyle(palette.muted)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
         }
     }
 
@@ -139,7 +157,7 @@ private struct PersonSection: View {
                     .lineLimit(2)
                 if let subtitle = profile.subtitle {
                     Text(subtitle)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -148,7 +166,7 @@ private struct PersonSection: View {
         .padding(.top, 4)
         if person.editable {
             Text("Ein neues Profilbild prüft vorher automatisch ein KI-Dienst (xAI), erst danach erscheint es.")
-                .font(.system(size: 12))
+                .appFont(12)
                 .foregroundStyle(palette.muted)
         }
         if editing {
@@ -176,7 +194,7 @@ private struct PersonSection: View {
             } label: {
                 picture.overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
-                        .font(.system(size: 12, weight: .bold))
+                        .appFont(12, .bold)
                         .foregroundStyle(palette.onAccent)
                         .frame(width: 28, height: 28)
                         .background(palette.accent)
@@ -231,11 +249,11 @@ private struct PersonSection: View {
     private func row(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label)
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.muted)
             Spacer(minLength: 12)
             Text(value)
-                .font(.system(size: 15, weight: .bold))
+                .appFont(15, .bold)
                 .foregroundStyle(palette.text)
                 .multilineTextAlignment(.trailing)
         }
@@ -246,7 +264,7 @@ private struct PersonSection: View {
     private var form: some View {
         Card(spacing: 12) {
             Text(person.managed ? "Daten deines Kindes" : "Persönliche Daten")
-                .font(.system(size: 15, weight: .bold))
+                .appFont(15, .bold)
                 .foregroundStyle(palette.text)
             LabeledField(title: "Vorname") {
                 TextField("", text: $firstName)
@@ -274,16 +292,16 @@ private struct PersonSection: View {
                 }
                 if person.birthDateLocked {
                     Text("Das Geburtsdatum wurde in der App schon geändert. Ändern kann es jetzt die Kasse.")
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 } else if person.birthDate != nil {
                     Text("Ein eingetragenes Geburtsdatum kannst du hier einmal im Jahr ändern, sonst an der Kasse.")
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
             }
             Text((person.managed ? "So steht dein Kind an der Kasse und auf seinen Abos." : "So stehst du an der Kasse und auf deinen Abos.") + " Für andere bleibt nur der Spitzname sichtbar.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
             if let message {
                 MessageView(text: message, isError: failed)
@@ -426,16 +444,16 @@ private struct NicknameForm: View {
                         if value.count > 20 { nickname = String(value.prefix(20)) }
                     }
                 Text(profile.person.managed ? "Für andere sichtbar, nie der Name oder ein Foto." : "Für andere sichtbar, nie dein Name oder Foto.")
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             Toggle(isOn: $ranking) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Rangliste")
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(15, .bold)
                         .foregroundStyle(palette.text)
                     Text("Mit Spitznamen in Ranglisten und Challenges stehen")
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundStyle(palette.muted)
                 }
             }

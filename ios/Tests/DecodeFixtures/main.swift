@@ -35,18 +35,34 @@ check("home", as: Home.self) { home in
     if home.vouchers.isEmpty { return "keine Gutscheine" }
     if home.musicVote?.place.isEmpty != false { return "Musik-Abstimmung fehlt" }
     if home.persons.first(where: { $0.isSelf }) == nil { return "eigene Person fehlt" }
+    if home.vouchers.contains(where: { $0.expiresSoon == nil || $0.validityLine == nil }) { return "Angaben zum Ablauf der Gutscheine fehlen" }
+    if !home.vouchers.contains(where: { $0.soon }) { return "kein Gutschein, der bald abläuft" }
+    if home.vouchersSoonText == nil { return "Hinweis auf bald ablaufende Gutscheine fehlt" }
     return nil
 }
 check("home-beach", as: Home.self) { $0.isBeach ? nil : "kein Beach Pass" }
 check("home-guest", as: Home.self)
-check("challenges", as: ChallengeList.self) { $0.challenges.isEmpty ? "keine Challenges" : nil }
+check("challenges", as: ChallengeList.self) { list in
+    if list.challenges.isEmpty { return "keine Challenges" }
+    let rankings = list.challenges.compactMap { $0.ranking }
+    if !rankings.contains(where: { $0.gapText != nil }) { return "Abstand zum Gewinnplatz fehlt" }
+    if !rankings.contains(where: { $0.rows.contains(where: { $0.apart == true }) }) { return "eigene Zeile mit Auslassung fehlt" }
+    return nil
+}
 check("profile", as: Profile.self) { profile in
     guard let family = profile.family else { return "Familie fehlt" }
     if family.members.contains(where: { $0.detail == nil || $0.removable == nil }) { return "Angaben der Mitglieder fehlen" }
-    return family.canLeave == nil ? "canLeave fehlt" : nil
+    if family.canLeave == nil { return "canLeave fehlt" }
+    let ids = (profile.links ?? []).map { $0.id }
+    if !ids.contains("privacy") || !ids.contains("imprint") || !ids.contains("help") { return "Rechtliches und Hilfe fehlen" }
+    guard let delete = profile.deleteAccount else { return "App-Konto löschen fehlt" }
+    return delete.deletes.isEmpty || delete.keeps.isEmpty ? "Listen zu App-Konto löschen fehlen" : nil
 }
 check("recap", as: Recap.self) { $0.stats.isEmpty ? "keine Kennzahlen" : nil }
-check("times", as: Times.self) { $0.month?.days.isEmpty == false ? nil : "kein Monat" }
+check("times", as: Times.self) { times in
+    guard let month = times.month, !month.days.isEmpty else { return "kein Monat" }
+    return month.todayText == nil ? "Satz zu heute fehlt" : nil
+}
 check("access-setup", as: Access.self) { $0.access == "setup" ? nil : "falscher Zustand" }
 check("access-login", as: Access.self) { $0.access == "login" ? nil : "falscher Zustand" }
 check("mail-persons", as: MailLinkResult.self) { $0.persons?.isEmpty == false ? nil : "keine Personen" }

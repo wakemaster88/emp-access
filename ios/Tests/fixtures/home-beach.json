@@ -210,6 +210,22 @@
   },
   "vouchers": [
     {
+      "id": 75,
+      "code": "GS-4C09D7E1",
+      "label": "1 Kaffee gratis",
+      "head": "1 Kaffee gratis",
+      "detail": null,
+      "source": "Challenge November-Starts",
+      "state": "open",
+      "stateLabel": "offen",
+      "validity": "noch 9 Tage",
+      "expiresSoon": true,
+      "validityLine": "Läuft bald ab: noch 9 Tage",
+      "stateText": "gültig bis 17.12.2026",
+      "pastText": null,
+      "award": null
+    },
+    {
       "id": 71,
       "code": "GS-7F3A91C2",
       "label": "10 % auf Leihmaterial",
@@ -258,7 +274,7 @@
       "award": null
     }
   ],
-  "vouchersSoonText": null,
+  "vouchersSoonText": "1 Gutschein läuft in 9 Tagen ab",
   "nextVoucherText": "",
   "soonAwardIds": [
     2

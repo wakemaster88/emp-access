@@ -36,14 +36,17 @@ private struct VoucherList: View {
         Text(home.skills.isEmpty
             ? "Awards und Challenges bringen dir Gutscheine. Zeig den Code am Imbiss oder an der Kasse."
             : "Awards und Challenges bringen dir Gutscheine und Skills. Gutscheine zeigst du am Imbiss oder an der Kasse, Skills schaltest du selbst.")
-            .font(.system(size: 14))
+            .appFont(14)
             .foregroundStyle(palette.muted)
         SkillsSection(skills: home.skills)
         CountHeader(title: "Offen", count: open.count)
+        if let soonText = home.vouchersSoonText, !soonText.isEmpty {
+            SoonNote(text: soonText)
+        }
         if open.isEmpty {
             Card {
                 Text("Gerade kein offener Gutschein. Der nächste kommt mit deinem nächsten Award.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.muted)
             }
         } else {
@@ -73,17 +76,17 @@ private struct VoucherList: View {
                     .opacity(0.85)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(award.voucherLabel ?? award.name)
-                        .font(.system(size: 14, weight: .bold))
+                        .appFont(14, .bold)
                         .foregroundStyle(palette.text)
                         .multilineTextAlignment(.leading)
                     Text("\(award.name) · \(award.remainingText)")
-                        .font(.system(size: 12))
+                        .appFont(12)
                         .foregroundStyle(palette.muted)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             .padding(.horizontal, 12)
@@ -105,24 +108,24 @@ private struct VoucherList: View {
                     .saturation(0.5)
             } else {
                 Image(systemName: "gift")
-                    .font(.system(size: 18))
+                    .appFont(18)
                     .foregroundStyle(palette.muted)
                     .frame(width: 42)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(voucher.label)
-                    .font(.system(size: 14, weight: .bold))
+                    .appFont(14, .bold)
                     .foregroundStyle(palette.soft)
                 if let text = voucher.pastText {
                     Text(text)
-                        .font(.system(size: 12))
+                        .appFont(12)
                         .foregroundStyle(palette.muted)
                 }
             }
             Spacer(minLength: 8)
             if voucher.state == "redeemed" {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 13, weight: .bold))
+                    .appFont(13, .bold)
                     .foregroundStyle(palette.muted)
             }
         }
@@ -132,6 +135,29 @@ private struct VoucherList: View {
         .background(palette.card.opacity(0.6))
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Hinweis, dass offene Gutscheine bald ablaufen (Start und „Gutscheine“).
+struct SoonNote: View {
+    @Environment(\.palette) private var palette
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "clock.fill")
+                .appFont(13, .bold)
+                .accessibilityHidden(true)
+            Text(text)
+                .appFont(14, .semibold)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(palette.accent)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(palette.accent.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -146,7 +172,7 @@ struct CountHeader: View {
             Text(title).eyebrowStyle(palette.muted)
             Spacer(minLength: 8)
             Text(String(count))
-                .font(.system(size: 12, weight: .semibold))
+                .appFont(12, .semibold)
                 .foregroundStyle(palette.muted)
         }
         .padding(.top, 6)
@@ -166,7 +192,7 @@ private struct Ticket: View {
                         BadgeView(badge: award.badge, size: 56)
                     } else {
                         Image(systemName: "gift.fill")
-                            .font(.system(size: 22))
+                            .appFont(22)
                             .foregroundStyle(palette.accent)
                             .frame(width: 56)
                     }
@@ -186,13 +212,20 @@ private struct Ticket: View {
                             .minimumScaleFactor(0.7)
                         if let detail = voucher.detail, !detail.isEmpty {
                             Text(detail)
-                                .font(.system(size: 13))
+                                .appFont(13)
                                 .foregroundStyle(palette.soft)
                                 .multilineTextAlignment(.leading)
                         }
-                        Text("Gültig \(voucher.validity)")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.muted)
+                        HStack(spacing: 4) {
+                            if voucher.soon {
+                                Image(systemName: "clock.fill")
+                                    .appFont(12, .bold)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(voucher.validityText)
+                                .appFont(12, voucher.soon ? .bold : .regular)
+                        }
+                        .foregroundStyle(voucher.soon ? palette.accent : palette.muted)
                     }
                     Spacer(minLength: 0)
                 }
@@ -200,12 +233,13 @@ private struct Ticket: View {
                 .padding(.vertical, 12)
                 VStack(spacing: 4) {
                     Image(systemName: "qrcode")
-                        .font(.system(size: 24))
+                        .appFont(24)
                     Text("Zeigen")
-                        .font(.system(size: 12, weight: .bold))
+                        .appFont(12, .bold)
                 }
                 .foregroundStyle(palette.onAccent)
-                .frame(width: 72)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 72)
                 .frame(maxHeight: .infinity)
                 .background(palette.accent)
             }
@@ -215,7 +249,7 @@ private struct Ticket: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Gutschein \(voucher.label), gültig \(voucher.validity). Zeigen")
+        .accessibilityLabel("Gutschein \(voucher.label). \(voucher.validityText). Zeigen")
     }
 }
 
@@ -232,7 +266,7 @@ struct VoucherDetailView: View {
             } else if model.home != nil {
                 Card {
                     Text("Diesen Gutschein gibt es nicht mehr.")
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                 }
             } else {
@@ -254,6 +288,8 @@ struct VoucherDetailView: View {
             try? await Task.sleep(nanoseconds: 10_000_000_000)
             guard !Task.isCancelled, model.home?.voucher(voucherId)?.isOpen == true else { return }
             await model.refreshHome(force: true)
+            // Die Kasse hat gerade eingelöst: kurz spürbar bestätigen.
+            if model.home?.voucher(voucherId)?.state == "redeemed" { Haptics.success() }
         }
     }
 
@@ -275,14 +311,14 @@ struct VoucherDetailView: View {
                         .accessibilityLabel("QR-Code des Gutscheins \(voucher.code)")
                 }
                 Text(voucher.code)
-                    .font(.system(size: 20, weight: .bold, design: .monospaced))
+                    .appFont(20, .bold, design: .monospaced)
                     .tracking(1.5)
                     .foregroundStyle(palette.text)
                     .textSelection(.enabled)
                 HStack(spacing: 8) {
                     PillView(text: voucher.stateLabel, tone: voucher.isOpen ? "open" : "off")
                     Text(voucher.stateText)
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .foregroundStyle(palette.muted)
                 }
             }
@@ -292,13 +328,13 @@ struct VoucherDetailView: View {
         if voucher.isOpen {
             Card {
                 Text("So löst du ihn ein")
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 Text("Zeig den Code am Imbiss oder an der Kasse. Das Personal scannt ihn, danach ist er entwertet und gilt nicht noch einmal.")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
-            .keepAwake()
+            .keepAwake(bright: true)
         }
     }
 }

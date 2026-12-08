@@ -60,10 +60,10 @@ struct HomeView: View {
         if let calculator = home.calculator {
             Card {
                 Text(calculator.title)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 Text(calculator.text)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
         }
@@ -87,7 +87,7 @@ struct HomeView: View {
         SeasonCard(home: home)
         ForEach(home.notes, id: \.self) { note in
             Text(note)
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
         }
     }
@@ -100,19 +100,18 @@ private struct HomeHero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 12) {
-                Label(home.location, systemImage: "mappin.and.ellipse")
-                    .font(.system(size: 12, weight: .semibold))
-                    .tracking(1)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.white.opacity(0.85))
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                if let air = home.temps.air {
-                    temp("Luft", air)
+            // Passen Ort und Temperaturen nicht nebeneinander (große Schrift), stehen sie untereinander.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 12) {
+                    place
+                    Spacer(minLength: 8)
+                    temps
                 }
-                if let water = home.temps.water {
-                    temp("Wasser", water)
+                VStack(alignment: .leading, spacing: 4) {
+                    place
+                    HStack(spacing: 12) {
+                        temps
+                    }
                 }
             }
             Text(home.greeting)
@@ -132,6 +131,24 @@ private struct HomeHero: View {
         .padding(.horizontal, -16)
     }
 
+    private var place: some View {
+        Label(home.location, systemImage: "mappin.and.ellipse")
+            .appFont(12, .semibold)
+            .tracking(1)
+            .textCase(.uppercase)
+            .foregroundStyle(Color.white.opacity(0.85))
+            .lineLimit(1)
+    }
+
+    @ViewBuilder private var temps: some View {
+        if let air = home.temps.air {
+            temp("Luft", air)
+        }
+        if let water = home.temps.water {
+            temp("Wasser", water)
+        }
+    }
+
     private func temp(_ label: String, _ value: String) -> some View {
         HStack(spacing: 4) {
             Text(label)
@@ -140,7 +157,7 @@ private struct HomeHero: View {
                 .fontWeight(.bold)
                 .foregroundStyle(Color.white)
         }
-        .font(.system(size: 13))
+        .appFont(13)
         .accessibilityElement(children: .combine)
     }
 }
@@ -158,7 +175,7 @@ struct PersonSwitch: View {
                     Task { await model.switchPerson(to: person.token) }
                 } label: {
                     Text(person.name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .appFont(13, .semibold)
                         .lineLimit(1)
                         .padding(.horizontal, 13)
                         .frame(minHeight: 34)
@@ -177,34 +194,114 @@ struct PersonSwitch: View {
 
 // MARK: News
 
+/// Gelesene News, nur ihre Nummern und nur auf diesem Gerät: Beim nächsten
+/// Besuch stehen sie als eine Zeile da und lassen sich wieder aufklappen.
+enum NewsRead {
+    private static let key = "newsRead"
+
+    private static var ids: [Int] {
+        UserDefaults.standard.array(forKey: key) as? [Int] ?? []
+    }
+
+    static func contains(_ id: Int) -> Bool {
+        ids.contains(id)
+    }
+
+    static func mark(_ id: Int) {
+        var list = ids
+        guard !list.contains(id) else { return }
+        list.append(id)
+        UserDefaults.standard.set(Array(list.suffix(50)), forKey: key)
+    }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}
+
 private struct NewsCard: View {
     @Environment(\.palette) private var palette
     let item: NewsItem
+    @State private var open: Bool
+
+    init(item: NewsItem) {
+        self.item = item
+        _open = State(initialValue: !NewsRead.contains(item.id))
+    }
 
     var body: some View {
+        Group {
+            if open {
+                full
+            } else {
+                collapsed
+            }
+        }
+        .task(id: item.id) {
+            // Nach vier Sekunden auf der Seite gilt die News als gelesen.
+            guard open else { return }
+            #if DEBUG
+            if DemoMode.isOn { return }
+            #endif
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled { NewsRead.mark(item.id) }
+        }
+    }
+
+    private var full: some View {
         Card {
             HStack(spacing: 8) {
                 Image(systemName: "megaphone.fill")
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.accent)
                 Text("News").eyebrowStyle(palette.muted)
                 Spacer(minLength: 8)
                 if let date = item.dateText {
                     Text(date)
-                        .font(.system(size: 12))
+                        .appFont(12)
                         .foregroundStyle(palette.muted)
                 }
             }
             Text(item.title)
-                .font(.system(size: 16, weight: .bold))
+                .appFont(16, .bold)
                 .foregroundStyle(palette.text)
             if let text = item.text, !text.isEmpty {
                 Text(text)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Schon gelesen: eine Zeile mit dem Titel, Tippen klappt die News wieder auf.
+    private var collapsed: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) { open = true }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "megaphone.fill")
+                    .appFont(13)
+                    .foregroundStyle(palette.muted)
+                Text(item.title)
+                    .appFont(14, .semibold)
+                    .foregroundStyle(palette.soft)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.down")
+                    .appFont(12, .bold)
+                    .foregroundStyle(palette.muted)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(palette.card)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("News, gelesen: \(item.title)")
+        .accessibilityHint("Tippen zeigt den ganzen Text")
     }
 }
 
@@ -221,7 +318,7 @@ private struct TodayCard: View {
                 Text("Dein Tag heute").eyebrowStyle(palette.muted)
                 Spacer(minLength: 8)
                 Text(today.header)
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundStyle(palette.muted)
             }
             HStack(alignment: .top, spacing: 8) {
@@ -231,17 +328,17 @@ private struct TodayCard: View {
             }
             if !today.text.isEmpty {
                 Text(today.text)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
             if let record = today.recordText {
                 Text(record)
-                    .font(.system(size: 14, weight: .bold))
+                    .appFont(14, .bold)
                     .foregroundStyle(palette.accent)
             }
             if let cold = today.coldText {
                 Text(cold)
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             if let unlocked = today.unlocked {
@@ -251,11 +348,11 @@ private struct TodayCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(task.name)
-                            .font(.system(size: 14, weight: .bold))
+                            .appFont(14, .bold)
                             .foregroundStyle(palette.text)
                         Spacer(minLength: 8)
                         Text(task.text)
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundStyle(palette.muted)
                     }
                     ProgressBar(percent: task.percent, height: 8)
@@ -274,12 +371,12 @@ private struct TodayCard: View {
                     .minimumScaleFactor(0.6)
                 if let small = stat.small {
                     Text(small)
-                        .font(.system(size: 14, weight: .bold))
+                        .appFont(14, .bold)
                         .foregroundStyle(palette.accent)
                 }
             }
             Text(stat.label)
-                .font(.system(size: 12))
+                .appFont(12)
                 .foregroundStyle(palette.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -294,10 +391,10 @@ private struct TodayCard: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(unlocked.title)
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundStyle(palette.muted)
                 Text(unlocked.names)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
             }
         }
@@ -324,21 +421,21 @@ private struct GreetingCardView: View {
                 .foregroundStyle(palette.text)
             if let text = card.text, !text.isEmpty {
                 Text(text)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
             }
             if let gift = card.gift {
                 NavigationLink(value: Route.voucher(gift.id)) {
                     HStack(spacing: 12) {
                         Image(systemName: "gift.fill")
-                            .font(.system(size: 18))
+                            .appFont(18)
                             .foregroundStyle(palette.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(gift.title)
-                                .font(.system(size: 15, weight: .bold))
+                                .appFont(15, .bold)
                                 .foregroundStyle(palette.text)
                             Text(gift.validity)
-                                .font(.system(size: 12))
+                                .appFont(12)
                                 .foregroundStyle(palette.muted)
                         }
                         Spacer(minLength: 8)
@@ -351,7 +448,7 @@ private struct GreetingCardView: View {
             }
             ForEach(card.notes, id: \.self) { note in
                 Text(note)
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             if let announce = card.announce {
@@ -374,7 +471,7 @@ private struct BirthdayAnnounce: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(isOn ? "Beim ersten Scan am Lift gratulieren wir dir per Durchsage." : "Keine Durchsage am Lift.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
             Spacer(minLength: 8)
             Button(isOn ? "Lieber nicht" : "Doch gern") {
@@ -407,7 +504,7 @@ struct SmallAction: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13, weight: .bold))
+            .appFont(13, .bold)
             .foregroundStyle(palette.text)
             .padding(.horizontal, 14)
             .frame(minHeight: 34)

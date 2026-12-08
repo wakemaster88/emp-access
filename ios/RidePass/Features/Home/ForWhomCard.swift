@@ -33,15 +33,15 @@ struct ForWhomCard: View {
             Text("Neues Abo").eyebrowStyle(palette.muted)
             HStack(alignment: .firstTextBaseline) {
                 Text(abo.aboName)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 Spacer(minLength: 8)
                 Text(abo.runtime)
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             Text("Für wen ist es?")
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.soft)
             ForEach(persons) { person in
                 RadioRow(title: person.label, detail: nil, selected: choice == .person(person.id)) {
@@ -63,7 +63,7 @@ struct ForWhomCard: View {
                         .appField()
                 }
                 DatePicker("Geburtsdatum", selection: $birthDate, in: ...Date(), displayedComponents: .date)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundStyle(palette.soft)
                     .environment(\.locale, Locale(identifier: "de_DE"))
                     .environment(\.calendar, gregorian)
@@ -154,19 +154,19 @@ struct RadioRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(15, .bold)
                         .foregroundStyle(palette.text)
                         .multilineTextAlignment(.leading)
                     if let detail, !detail.isEmpty {
                         Text(detail)
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundStyle(palette.muted)
                             .multilineTextAlignment(.leading)
                     }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: symbol)
-                    .font(.system(size: 22))
+                    .appFont(22)
                     .foregroundStyle(selected ? palette.accent : palette.lineStrong)
             }
             .frame(minHeight: 44)
@@ -191,7 +191,7 @@ struct LabeledField<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundStyle(palette.soft)
             content()
         }

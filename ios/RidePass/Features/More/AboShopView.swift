@@ -16,7 +16,7 @@ struct AboShopView: View {
                 .foregroundStyle(palette.text)
             if let abo = model.home?.abo {
                 Text(abo.shopIntro)
-                    .font(.system(size: 15))
+                    .appFont(15)
                     .foregroundStyle(palette.soft)
             }
             Button {
@@ -26,7 +26,7 @@ struct AboShopView: View {
             }
             .buttonStyle(.appAccent)
             Text("Buchung und Bezahlung laufen über anny. Nach der Buchung zeigt dir die App dein neues Abo, sobald es bei uns angekommen ist.")
-                .font(.system(size: 12))
+                .appFont(12)
                 .foregroundStyle(palette.muted)
         }
         .navigationTitle("Abos")

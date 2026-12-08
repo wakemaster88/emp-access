@@ -113,7 +113,7 @@ final class AppModel {
             case "vouchers": tab = .vouchers
             case "voucher":
                 if let id = DemoMode.id ?? fresh.vouchers.first?.id { show(.voucher(id), in: .vouchers) }
-            case "profile": tab = .profile
+            case "profile", "profile-delete": tab = .profile
             case "times": show(.times, in: .start)
             case "recap": show(.recap, in: .start)
             case "unlock": unlockQueue = fresh.unlocks
@@ -358,9 +358,24 @@ final class AppModel {
         await openToken(token)
     }
 
+    /// App-Konto löschen: Der Server löscht, was in der App angelegt wurde
+    /// (Abo und Statistik bleiben), danach ist auf diesem Gerät nichts mehr von
+    /// der Person. Scheitert die Anfrage, bleibt alles, wie es war.
+    func deleteAccount(password: String?, doneText: String) async throws {
+        guard let token = session?.token else { return }
+        try await api.run(
+            "POST", "/api/rider/\(pathToken(token))/auth/delete-account",
+            body: DeleteAccountBody(confirm: true, password: password)
+        )
+        ImageCache.shared.clear()
+        forget()
+        notice = doneText
+    }
+
     /// Alles auf diesem Gerät vergessen („Anderes Konto“).
     func forget() {
         if let token = session?.token { HomeCache.clear(token: token) }
+        NewsRead.clear()
         SessionStore.clear()
         api.cookie = nil
         session = nil
@@ -371,6 +386,8 @@ final class AppModel {
         home = nil
         homeLoadedAt = nil
         unlockQueue = []
+        paths = [:]
+        tab = .start
         phase = .signedOut
     }
 
@@ -395,6 +412,12 @@ final class AppModel {
         guard home?.canManage == true else { return }
         try? await api.run("POST", path("awards/seen"))
     }
+}
+
+private struct DeleteAccountBody: Encodable {
+    let confirm: Bool
+    /// Nur, wenn ein Passwort gesetzt ist.
+    let password: String?
 }
 
 private struct OnboardingBody: Encodable {

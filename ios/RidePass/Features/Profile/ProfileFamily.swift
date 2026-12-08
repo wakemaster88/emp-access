@@ -29,10 +29,8 @@ struct FamilyCard: View {
     @State private var confirm: Confirm?
 
     var body: some View {
+        SectionLabel("Familie")
         Card(spacing: 12) {
-            Text("Familie")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(palette.text)
             if family.childOfFamily {
                 child
             } else {
@@ -45,7 +43,7 @@ struct FamilyCard: View {
 
     @ViewBuilder private var child: some View {
         Text("Du gehörst zu einer Familie. Die Erwachsenen der Familie sehen dein Abo, deine Statistik und deine Gutscheine.")
-            .font(.system(size: 14))
+            .appFont(14)
             .foregroundStyle(palette.muted)
         messageView
         leaveButtons(note: nil, danger: false)
@@ -56,7 +54,7 @@ struct FamilyCard: View {
     @ViewBuilder private var adultContent: some View {
         if family.others.isEmpty {
             Text("Verwalte die Abos deiner Familie in einer App. Lade Erwachsene per E-Mail ein, sie behalten ihren eigenen Zugang; Kinder brauchen keinen. Abos, die du mit deiner Adresse für andere buchst, kommen von selbst dazu.")
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.muted)
         } else {
             VStack(spacing: 0) {
@@ -78,15 +76,15 @@ struct FamilyCard: View {
         if let invite {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Einladungslink")
-                    .font(.system(size: 13, weight: .semibold))
+                    .appFont(13, .semibold)
                     .foregroundStyle(palette.soft)
                 Text(invite.absoluteString)
-                    .font(.system(size: 13, design: .monospaced))
+                    .appFont(13, design: .monospaced)
                     .foregroundStyle(palette.text)
                     .textSelection(.enabled)
                     .lineLimit(2)
                 Text("Gilt 7 Tage. Wer den Link öffnet, meldet sich mit seinem eigenen Zugang an und tritt bei. Ein neuer Link ersetzt ältere Einladungen.")
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
                 ShareLink(item: invite, subject: Text("Einladung in unsere Familie")) {
                     Text("Link teilen")
@@ -109,10 +107,10 @@ struct FamilyCard: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.name)
-                    .font(.system(size: 15, weight: .bold))
+                    .appFont(15, .bold)
                     .foregroundStyle(palette.text)
                 Text(member.detail ?? (member.adult ? "Partner, eigener Zugang" : (member.hasLogin ? "Kind, mit eigenem Zugang" : "Kind, ohne eigenen Zugang")))
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             Spacer(minLength: 8)
@@ -150,7 +148,7 @@ struct FamilyCard: View {
                     .appField()
             }
             Text("Wen lädst du ein?")
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundStyle(palette.soft)
             RadioRow(title: "Erwachsene Person", detail: "Partner oder andere Erwachsene, mit eigenem Zugang zur App", selected: adult) {
                 adult = true
@@ -161,7 +159,7 @@ struct FamilyCard: View {
             Text(adult
                 ? "Wir schicken eine Einladung an die Adresse. Wer den Link öffnet, ist angemeldet und bestätigt den Beitritt in der App."
                 : "Dorthin schicken wir einen Link; erst wenn er bestätigt ist, gehört das Abo zur Familie. Kinder ohne eigene Adresse verknüpft die Kasse: zeig dort den Code unter „Abo fehlt?“.")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundStyle(palette.muted)
             HStack(spacing: 8) {
                 Button(busy ? "Einen Moment …" : (adult ? "Einladung schicken" : "Link schicken")) {
@@ -182,7 +180,7 @@ struct FamilyCard: View {
         if confirm == .leave {
             if let note {
                 Text(note)
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundStyle(palette.muted)
             }
             HStack(spacing: 8) {
