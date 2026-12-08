@@ -35,7 +35,9 @@
         "name": "Mara",
         "adult": true,
         "hasLogin": true,
-        "self": true
+        "self": true,
+        "detail": "Du",
+        "removable": false
       },
       {
         "profileId": 13,
@@ -43,10 +45,14 @@
         "name": "Jonas",
         "adult": false,
         "hasLogin": false,
-        "self": false
+        "self": false,
+        "detail": "Aus deinem Kundenkonto, von dir verwaltet",
+        "removable": false
       }
     ],
-    "childOfFamily": false
+    "childOfFamily": false,
+    "canLeave": false,
+    "leaveNote": null
   },
   "security": {
     "hasPassword": true,

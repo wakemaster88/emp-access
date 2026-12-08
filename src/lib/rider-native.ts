@@ -1054,12 +1054,65 @@ export interface NativeProfile {
   /** Spitzname und Rangliste dürfen geändert werden. */
   canEditNickname: boolean;
   family: {
-    members: Array<{ profileId: number; token: string; name: string; adult: boolean; hasLogin: boolean; self: boolean }>;
+    members: Array<{
+      profileId: number;
+      token: string;
+      name: string;
+      adult: boolean;
+      hasLogin: boolean;
+      self: boolean;
+      /** Unterzeile: „Partner, eigener Zugang“, „Kind, ohne eigenen Zugang“ … */
+      detail: string;
+      /** Darf aus der Familie entfernt werden (Kinder, die nicht aus dem eigenen Kundenkonto kommen). */
+      removable: boolean;
+    }>;
     /** Die angemeldete Person gehört als Kind zu einer Familie. */
     childOfFamily: boolean;
+    /** „Familie verlassen“ anbieten. */
+    canLeave: boolean;
+    /** Hinweis vor dem Verlassen: Wer aus dem eigenen Kundenkonto mitkommt. */
+    leaveNote: string | null;
   } | null;
   security: { hasPassword: boolean; passkeys: number } | null;
   note: string | null;
+}
+
+/** Familie im Profil, mit denselben Regeln wie `RiderFamily` der Web-App. */
+function nativeFamily(members: FamilyMember[], selfId: number, childOfFamily: boolean): NonNullable<NativeProfile["family"]> {
+  const ownKonto = members.find((m) => m.profileId === selfId)?.customerId ?? null;
+  const fromKonto = (m: FamilyMember) => ownKonto != null && m.customerId === ownKonto;
+  const others = members.filter((m) => m.profileId !== selfId);
+  // Kinder aus dem eigenen Kundenkonto gehen mit, wenn kein Erwachsener desselben Kontos bleibt.
+  const kidsLeaving = others.some((m) => m.adult && fromKonto(m)) ? [] : others.filter((m) => !m.adult && fromKonto(m));
+  const one = kidsLeaving.length === 1;
+  // Nur mit Personen aus dem eigenen Konto gibt es nichts zu verlassen: sie gehören dazu.
+  const canLeave = childOfFamily || (members.length > 0 && (others.some((m) => m.adult) || !others.some((m) => !m.adult && fromKonto(m))));
+  return {
+    members: members.map((m) => {
+      const self = m.profileId === selfId;
+      return {
+        profileId: m.profileId,
+        token: m.token,
+        name: m.name,
+        adult: m.adult,
+        hasLogin: m.hasLogin,
+        self,
+        detail: self
+          ? "Du"
+          : m.adult
+            ? "Partner, eigener Zugang"
+            : fromKonto(m)
+              ? "Aus deinem Kundenkonto, von dir verwaltet"
+              : m.hasLogin ? "Kind, mit eigenem Zugang" : "Kind, ohne eigenen Zugang",
+        removable: !self && !m.adult && !fromKonto(m),
+      };
+    }),
+    childOfFamily,
+    canLeave,
+    leaveNote: canLeave && kidsLeaving.length > 0
+      ? `${kidsLeaving.map((m) => m.name).join(", ")} ${one ? "kommt" : "kommen"} aus deinem Kundenkonto mit und ${one ? "bleibt" : "bleiben"} bei dir.`
+      : null,
+  };
 }
 
 export function nativeProfile(input: {
@@ -1110,19 +1163,7 @@ export function nativeProfile(input: {
     nickname: rider.nickname,
     showInRanking: rider.showInRanking,
     canEditNickname: relation !== "view",
-    family: self && auth
-      ? {
-          members: input.members.map((m) => ({
-            profileId: m.profileId,
-            token: m.token,
-            name: m.name,
-            adult: m.adult,
-            hasLogin: m.hasLogin,
-            self: m.profileId === auth.id,
-          })),
-          childOfFamily: input.childOfFamily,
-        }
-      : null,
+    family: self && auth ? nativeFamily(input.members, auth.id, input.childOfFamily) : null,
     security: self && auth ? { hasPassword: auth.passwordHash != null, passkeys: auth.passkeyCount } : null,
     note: relation === "manage" ? `Entfernen kannst du ${member?.name ?? "dein Kind"} in deinem eigenen Profil unter Familie.` : null,
   };

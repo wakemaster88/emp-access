@@ -1,0 +1,6 @@
+# Xcode: persönliche Einstellungen und Build-Ergebnisse
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+.DS_Store

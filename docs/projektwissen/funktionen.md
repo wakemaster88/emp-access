@@ -4,6 +4,39 @@ Kurzbeschreibungen der Funktionen, die weder im Haupt-README noch in
 `hub/README.md` stehen. Die Hub-Assistent-Funktionen (Wächter,
 Früherkennung, Belegung, Energie, Mäher) beschreibt `hub/README.md`.
 
+## Native iOS-App der Kunden-App, Teil 2: die App (08.12.2026)
+
+Die App selbst liegt in `ios/` (Xcode-Projekt `ios/RidePass.xcodeproj`, Swift
+und SwiftUI, ab iOS 17, nur iPhone, Hochformat). Wie man sie öffnet und was
+noch fehlt, steht in `ios/README.md`.
+
+- Eine App für Ride Pass und Beach Pass: Die Farben wechseln mit dem Pass der
+  angezeigten Person (`Theme/Theme.swift`, Werte aus `rider.css`). Überschriften
+  in Barlow Condensed, die Schrift liegt der App bei (OFL). Die Abzeichen der
+  Awards sind nativ gezeichnet (`Components/BadgeView.swift`, Vorlage
+  `award-badge.tsx`).
+- Fünf Reiter wie in der Web-App: Start, Awards, Challenges, Gutscheine, Profil;
+  dazu Öffnungszeiten, Rückblick, Abos (anny-Shop in einer Safari-Ansicht).
+  Start, Awards und Gutscheine teilen sich eine Antwort (`native/home`), die
+  die App für den schnellen Start auch auf dem Gerät ablegt und beim Abmelden
+  löscht.
+- Familie: Wechsel zwischen sich, Kindern und Partner oben auf Start und im
+  Profil. Was man bei anderen darf, entscheidet weiter der Server.
+- Neu in der Schnittstelle: Im Profil tragen die Mitglieder der Familie ihre
+  Unterzeile (`detail`), ob man sie entfernen darf (`removable`), dazu
+  `canLeave` und `leaveNote` (dieselben Regeln wie `rider-family.tsx`).
+- Build: Workflow `.github/workflows/ios.yml` (macOS-Runner, nur bei Änderungen
+  unter `ios/`): liest die Vertragsdateien mit den Swift-Modellen ein und baut
+  die App für den Simulator, ohne Signatur. In der Cloud-Sitzung gibt es kein
+  Xcode, dieser Lauf ist die Prüfung.
+- Braucht das Apple-Entwicklerkonto (Team-ID, endgültige Bundle-ID; jetzt
+  Platzhalter `com.tuttenbrocksee.ridepass`): Mail-Link direkt in die App und
+  Passkey-Anmeldung („Associated Domains“, Env `IOS_APP_IDS`, Schalter
+  `AppConfig.associatedDomainsEnabled`), Push über APNs, TestFlight. Bis dahin
+  meldet man sich an, indem man den Link aus der Mail in die App einfügt.
+- Noch nicht nativ: Passkey im Profil einrichten, Beitritt über einen
+  Familien-Einladungslink, Push. Dafür bleibt die Web-App.
+
 ## Native iOS-App der Kunden-App, Teil 1: Schnittstelle (08.12.2026)
 
 Aaron: „bau die kundenapp 100% nativ in swift für ios nach“. Die App liegt
