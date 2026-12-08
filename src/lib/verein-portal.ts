@@ -13,12 +13,14 @@ import { prisma, tenantClient } from "@/lib/prisma";
 import { deviceSendsRemoteCommand, isActionAllowedForDevice, triggerDeviceAction } from "@/lib/device-open";
 import { recordDeviceAction } from "@/lib/device-action-log";
 import {
+  PORTAL_OPENABLE_TYPES,
   accessWindow,
   bookingPrice,
   canVereinCancel,
   clampedBerlinHm,
   isDateBookable,
   portalLimitError,
+  portalOpenable,
   portalSlotStates,
   type PortalSlot,
 } from "@/lib/verein-portal-rules";
@@ -682,8 +684,7 @@ export async function cancelVereinBooking(
   return { ok: true };
 }
 
-/** Geraetetypen, die als Tuer/Tor oeffnen koennen (keine Lampen, Ventile, Maeher). */
-export const PORTAL_OPENABLE_TYPES = ["SHELLY", "NUKI_SMARTLOCK", "LOQED_SMARTLOCK", "RASPBERRY_PI"] as const;
+export { PORTAL_OPENABLE_TYPES };
 
 export interface PortalAccessPoint {
   kind: "device" | "doorbird";
@@ -697,7 +698,7 @@ export async function loadPortalAccessPoints(verein: PortalVerein): Promise<Port
     verein.portalDeviceIds.length
       ? prisma.device.findMany({
           where: { accountId: verein.accountId, id: { in: verein.portalDeviceIds }, type: { in: [...PORTAL_OPENABLE_TYPES] } },
-          select: { id: true, name: true },
+          select: { id: true, name: true, type: true, category: true },
           orderBy: { name: "asc" },
         })
       : [],
@@ -711,7 +712,8 @@ export async function loadPortalAccessPoints(verein: PortalVerein): Promise<Port
   ]);
   return [
     ...doorbirds.map((c) => ({ kind: "doorbird" as const, id: c.id, name: c.name })),
-    ...devices.map((d) => ({ kind: "device" as const, id: d.id, name: d.name })),
+    // Ein frueher freigegebener Sensor (Tuerkontakt) erscheint nicht mehr: Er kann nichts oeffnen.
+    ...devices.filter(portalOpenable).map((d) => ({ kind: "device" as const, id: d.id, name: d.name })),
   ];
 }
 
@@ -776,7 +778,9 @@ export async function openPortalAccessPoint(
       nukiSmartlockId: true, loqedLockId: true, gardenaServiceId: true, gardenaConfigId: true, pumpDeviceId: true,
     },
   });
-  if (!device || !isActionAllowedForDevice("open", device)) return { ok: false, status: 404, error: "Tür nicht gefunden." };
+  if (!device || !portalOpenable(device) || !isActionAllowedForDevice("open", device)) {
+    return { ok: false, status: 404, error: "Tür nicht gefunden." };
+  }
 
   let sent = false;
   let error: string | undefined;

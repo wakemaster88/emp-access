@@ -1,15 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { debounceEvents, newDebounceState, runningOf } from "./event-debounce.js";
+import { debounceEvents, endAll, newDebounceState, runningOf } from "./event-debounce.js";
 import {
   CameraLease,
   EventGates,
   RunningReport,
   START_MAX_AGE_MS,
   UnconfirmedStarts,
+  CAMERA_DOWN_END_MS_DEFAULT,
   aiAlarmState,
   autoSnapshotDue,
   autoSnapshotHeld,
+  cameraDownEndMs,
+  cameraDownLong,
   clockDriftKey,
   configRefreshPlan,
   endHoldFor,
@@ -1148,4 +1151,40 @@ test("EventGates: Beginn waehrend des Wartens mit eigenem Gate geht nicht ohne h
     { cam: 1, hubRules: [11] },
     { cam: 2, hubRules: [22] },
   ]);
+});
+
+test("cameraDownLong: ein verpasster Abruf zählt nicht, ab zwei Minuten gilt die Kamera als ausgefallen", () => {
+  const t0 = 1_000_000;
+  assert.equal(cameraDownLong(null, t0, CAMERA_DOWN_END_MS_DEFAULT), false, "antwortet");
+  assert.equal(cameraDownLong(t0, t0 + 5_000, CAMERA_DOWN_END_MS_DEFAULT), false, "ein Abruf verpasst");
+  assert.equal(cameraDownLong(t0, t0 + CAMERA_DOWN_END_MS_DEFAULT - 1, CAMERA_DOWN_END_MS_DEFAULT), false);
+  assert.equal(cameraDownLong(t0, t0 + CAMERA_DOWN_END_MS_DEFAULT, CAMERA_DOWN_END_MS_DEFAULT), true);
+});
+
+test("cameraDownEndMs: Standard zwei Minuten, zu kleine oder unlesbare Werte gelten nicht", () => {
+  assert.equal(cameraDownEndMs(undefined), 120_000);
+  assert.equal(cameraDownEndMs(""), 120_000);
+  assert.equal(cameraDownEndMs("300000"), 300_000);
+  assert.equal(cameraDownEndMs("500"), 120_000, "unter 10 s");
+  assert.equal(cameraDownEndMs("aus"), 120_000);
+});
+
+test("Ausgefallene Kamera: laufende Ereignisse enden mit der letzten aktiven Messung, danach beginnt ein neues", () => {
+  const st = newDebounceState();
+  const t0 = 1_000_000;
+  assert.deepEqual(debounceEvents(st, { PERSON: true, MOTION: true }, t0, 6_000).map((e) => `${e.type}:${e.phase}`), ["PERSON:start", "MOTION:start"]);
+  debounceEvents(st, { PERSON: true, MOTION: false }, t0 + 4_000, 6_000);
+  // Ab jetzt antwortet die Kamera nicht mehr; nach zwei Minuten endet, was lief.
+  const downSince = t0 + 8_000;
+  assert.equal(cameraDownLong(downSince, downSince + 30_000, CAMERA_DOWN_END_MS_DEFAULT), false);
+  assert.equal(runningOf(st).length, 2, "bis dahin läuft beides weiter");
+  assert.equal(cameraDownLong(downSince, downSince + 120_000, CAMERA_DOWN_END_MS_DEFAULT), true);
+  assert.deepEqual(endAll(st), [
+    { type: "PERSON", phase: "end", at: t0 + 4_000 },
+    { type: "MOTION", phase: "end", at: t0 },
+  ]);
+  assert.deepEqual(runningOf(st), []);
+  assert.deepEqual(endAll(st), [], "kein zweites Ende beim nächsten gescheiterten Abruf");
+  // Kamera wieder da und meldet weiter eine Person: neues Ereignis.
+  assert.deepEqual(debounceEvents(st, { PERSON: true, MOTION: false }, t0 + 600_000, 6_000), [{ type: "PERSON", phase: "start", at: t0 + 600_000 }]);
 });

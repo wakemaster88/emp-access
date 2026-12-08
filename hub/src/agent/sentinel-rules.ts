@@ -986,6 +986,19 @@ export function decidePerson(ctx: PersonContext): PersonDecision {
   return act === "keine" ? d : { ...d, reason: `${d.reason} (${ACTION_TEXT[act]})` };
 }
 
+/**
+ * Beschreibung und Bild des Alarms nach der Nahaufnahme. Zeigt die Nahaufnahme
+ * laut Bildmodell niemanden und der Alarm geht trotzdem hinaus (Gesicht oder
+ * Tracker belegen eine Person), bleiben Beschreibung und Bild der Uebersicht:
+ * „Keine Person im Bild“ unter einem leeren Ausschnitt sagt dem Empfaenger
+ * nichts. Ohne Beschreibung der Nahaufnahme bleibt die der Uebersicht.
+ */
+export function alarmView(overviewWas: string, look: Pick<PersonLook, "was" | "personen"> | null): { was: string; closeUp: boolean } {
+  if (!look) return { was: overviewWas, closeUp: true };
+  if (look.personen === 0) return { was: overviewWas, closeUp: false };
+  return { was: look.was || overviewWas, closeUp: true };
+}
+
 const PRESENCE_NOTE: Record<PresenceSignal, string> = {
   gesicht: "Nahaufnahme ohne Person, die Gesichtserkennung hat aber ein Gesicht gefunden",
   tracker: "Nahaufnahme ohne Person, der Tracker sieht aber jemanden",

@@ -1939,3 +1939,47 @@ Aaron: „Das DHL- und Deutsche-Post-Auto soll automatisch erkannt werden und da
 - Wer „DHL“ auf ein Auto schreibt und klingelt, kommt im Zeitfenster rein. Dagegen: Markenauswahl, Klingel, Zeitfenster, Sperrzeit und der Push bei jeder Öffnung.
 - Das Halteverbot meldet einen wartenden Lieferwagen weiter; mit offenem Tor steht er dort nicht mehr lange.
 - Treffer und Sperrzeit liegen nur im Speicher des Hubs; nach einem Neustart wartet kein Treffer mehr.
+
+## 2026-12-08 (Auswertung der letzten fünf Tage: ausgefallene Kameras, Liste des Wächters, Alarmtext)
+
+Aaron: „Werte nochmal den Hub der letzten 5 Tage aus. Was ist zu optimieren?“ Zeitraum 03.12. bis 08.12.2026. Der Hub läuft seit dem 02.12. 12:27 ohne Neustart (`boot.start` 1), vier Updates am 08.12. betrafen nur die Cloud.
+
+**Befund** (Hub-Log 05.12. 13:58 bis 08.12. 19:00 über `HUB_LOG`, 37.872 Zeilen; Zähler seit dem 02.12.; Cloud-Daten nur gelesen)
+
+- Das Hub-Log beginnt erst am 05.12. 13:58: Die Datei wurde bei laufendem Hub geleert, wie schon am 22.11. Im Repo leert sie nichts. Für 03.12. bis 05.12. mittags gibt es nur Zähler und Cloud-Daten.
+- Wächter seit dem 02.12.: 1.925 Auslöser, 912 Urteile, 129 Alarme (20 je Tag). Im Log-Zeitraum 88 Personen-Alarme, soweit erkennbar alle zu Personen, die dort sein durften: Bewohner der Dauerübernachtung („Niemand eingestempelt“, über die Hälfte an einer Kamera), Eingestempelte nach 20 Uhr an einem Veranstaltungstag („nachts und ohne Arbeitskleidung“, 13 in einer Stunde), schwache Gesichts-Treffer.
+- Bildmodell: 336 Bewertungen im Log, Median 17,4 s je Aufruf (90 %: 40 s). Jede Antwort enthält Denk-Text (Median 3.074 Zeichen bei 115 sichtbaren), 49 (14,6 %) enden am Kontextende, 16 davon leer. Auslöser bis Urteil: Median 46 s, 62 % über 30 s. Das Ziel vom 25.11. (Median unter 30 s) ist nicht erreicht.
+- 5 von 13 Kameras antworten nicht (seit 14.11., 29.11., zwei seit 06.12. 16:17, eine seit 07.12. 11:57). An einer liefen ein Personen- und ein Bewegungs-Ereignis seit dem Ausfall weiter (über zwei Tage offen, „Person ohne laufende Bewertung“). Die Liste des Wächters führte die übrigen ausgefallenen Kameras weiter als bewacht.
+- Liste der bewachten Kameras: 879 Log-Zeilen in 3,2 Tagen (543 am 06.12.), im Nachtfenster 15, 13, 19 und 0 Wechsel. Der Schalter `HUB_SENTINEL_CLOUD_QUIET` ist aus; trotzdem ging mit jeder wegfallenden Kamera ein Lebenszeichen vorzeitig hinaus (rund 140 je Tag).
+- 06.12. 16:15 bis 16:17 fiel ein Bereich aus (Switch antwortet seitdem nicht per SNMP, zwei Kameras und eine Audio-Zone weg). Die Regel „Rolltore zu nach Betrieb“ um 16:30 scheiterte an einem Rolltor: sechs Versuche, Sicherheitsnetz 17:00, danach als nicht ausgeführt gemeldet.
+- 8 Alarme nach „Nahaufnahme ohne Person, die Gesichtserkennung hat aber ein Gesicht gefunden“ gingen mit dem Text der Nahaufnahme hinaus („Keine Personen sind im Bild zu sehen.“) und mit dem leeren Ausschnitt als Bild.
+- Vereinsportal (Cloud): 16 vergebliche Öffnungen an zwei Tagen. Freigegeben war ein Türkontakt (Kategorie Sensor), nicht das Schloss.
+- `rules.plan_fetch_changed` 604 (96 je Tag statt der am 26.11. erwarteten 4): Zwei aktive Regeln nehmen gebuchte Termine mit, dafür wechselt die Regel-Version nach Plan alle 15 Minuten. Kein Fehler.
+- Kennzeichen an der Einfahrt: bei Tageslicht (8 bis 16 Uhr) 89 von 125 Sichtungen mit Kennzeichen (71 %), sonst 18 von 198 (9 %). Fünf Öffnungen für freigegebene Kennzeichen im Log, alle sofort.
+- DoorBird am Tor: vier Abbrüche der Dauerverbindung in vier Nächten (1 bis 4 Minuten), einmal danach unter neuer Adresse gefunden.
+- Speicher: Personen-Sichtungen 13 bis 221 MB je Tag, an zwei von sechs Tagen über dem Ziel von 75 MB. Die Löschläufe arbeiten (Scan-Fotos bis auf vier abgebaut), die Tabellen geben den Platz aber nicht zurück: rund 4,2 von 5,7 GB der Datenbank sind Leerraum.
+- Im Soll: Vorschaubilder 717 je Tag, Gallery 21 Abrufe je Tag, `parking.report` 2.868 je Tag, Halteverbot 10.838 Läufe ohne Fehler, Wiederholungs-Sichtungen 12,5 % (`HUB_SIGHTING_REPEAT=skip` lohnt nicht), `follow.home_fail` 2 von 482.
+
+**Änderungen**
+
+- Ausgefallene Kamera (`cameras.ts`, Regel `cameraDownLong` in `camera-poll-rules.ts` mit Tests): Antwortet eine Kamera zwei Minuten nicht (`HUB_CAMERA_DOWN_END_MS`), enden ihre laufenden Ereignisse mit der letzten aktiven Messung, wie beim Entfernen einer Kamera. Cloud, Regeln und Wächter sehen das Ende; meldet sie nach der Rückkehr weiter Alarm, beginnt ein neues Ereignis. Zähler `camera.event_end_down`, Log „Kamera …: nicht erreichbar – 2 laufende(s) Ereignis(se) beendet“.
+- Liste des Wächters (`sentinel-cover-rules.ts` mit Tests): Eine so ausgefallene Kamera steht nicht mehr in der Liste, die Log-Zeile nennt sie mit „nicht erreichbar“.
+- Vorgezogenes Lebenszeichen nur noch mit `HUB_SENTINEL_CLOUD_QUIET` an (Regel `earlyReportDue`): Ist der Schalter aus, meldet die Cloud ohnehin selbst.
+- Log zur Liste bei ausgeschaltetem Schalter höchstens alle zehn Minuten, außer sie wird leer oder füllt sich wieder (Regel `coverageLogDue`). Jeden Wechsel zählt `camera.sentinel_cover_change`, im Nachtfenster zusätzlich `camera.sentinel_cover_change_nachts`.
+- Alarm nach leerer Nahaufnahme (Regel `alarmView` in `sentinel-rules.ts` mit Test): Text und Bild der Übersicht gehen hinaus statt „Keine Person im Bild“ unter einem leeren Ausschnitt. Zähler `camera.sentinel_alarm_uebersicht`.
+- Vereinsportal (Cloud, Regel `portalOpenable` mit Test): Reine Sensoren stehen nicht mehr zur Auswahl, erscheinen nicht im Portal und lassen sich dort nicht „öffnen“.
+
+**Messpunkte**
+
+- `camera.event_end_down` nach jedem Ausfall; in der Cloud bleibt kein Ereignis einer ausgefallenen Kamera offen.
+- `camera.sentinel_cover_change_nachts` je Nacht: Mehr als 10 heißt, die Liste flattert weiter; vor dem Einschalten von `HUB_SENTINEL_CLOUD_QUIET` ansehen.
+- Zeilen „Wächter: meldet der Cloud …“ je Tag: vorher 70 bis 543, erwartet unter 150.
+- Alarme nach „Nahaufnahme ohne Person“: Text beschreibt die Übersicht, `camera.sentinel_alarm_uebersicht` zählt sie.
+
+**Bewusst offen** (Entscheidungen des Betreibers)
+
+- Bildmodell ohne Denk-Text (`HUB_AGENT_VISION_MODEL=qwen3-vl:8b-instruct`): nicht umgestellt.
+- Regeln des Wächters für Bewohner der Dauerübernachtung und die Nachtgrenze 20 Uhr für Eingestempelte: unverändert.
+- Eigene Aufbewahrung des Hub-Logs (Tagesdateien mit Frist), damit eine geleerte Datei keine Lücke reißt: Vorschlag, nicht gebaut.
+- Platz der Tabellen zurückgeben (einmaliges Neupacken): nicht ausgeführt.
+- Ausgefallene Kameras sucht der Hub weiter im Netz (`camera.relocate_search` 1.907), und die Belegungsmessung scheitert an ihnen (`occupancy.cam_fail` 371). Wer eine Kamera über den Winter abschaltet, kann sie in der Cloud deaktivieren.

@@ -21,6 +21,8 @@
  *    (onVisionError),
  *  - das Stundenlimit der Bewertungen ist nicht erreicht,
  *  - der Takt des Waechters lief vor hoechstens 30 s (coverageReport).
+ *  - die Kamera antwortet; faellt sie laenger aus (camerasDownLong in
+ *    cameras.ts), sieht der Waechter dort nichts und fuehrt sie nicht,
  * Fehlt etwas davon, fehlt die Kamera in der Liste, und die Cloud meldet wie
  * bisher. Im Zweifel melden beide.
  */
@@ -124,6 +126,8 @@ export interface CoverCamera {
   roomClosed: boolean | null;
   /** Was der Waechter an der Kamera gerade tut (cameraDuty). */
   duty: CameraDuty;
+  /** Die Kamera antwortet seit laengerem nicht (camerasDownLong). Fehlt = sie antwortet. */
+  down?: boolean;
 }
 
 export interface CoverInput {
@@ -159,6 +163,8 @@ export interface Cover {
   blocked: string | null;
   /** Bewachte Kameras, die wegen ihres Stands nicht in der Liste stehen (cameraDuty), aufsteigend. */
   held: Array<{ id: number; duty: CameraDuty }>;
+  /** Bewachte Kameras, die nicht antworten und deshalb nicht in der Liste stehen, aufsteigend. */
+  down?: number[];
 }
 
 /** Bewertungen in der Stunde vor `now` (Beginnzeiten, wie planTick sie fuehrt). */
@@ -181,10 +187,13 @@ export function coveredCameras(i: CoverInput): Cover {
       return closed !== "aus" && cameraWatched({ always: modeAlways(c.mode, i.always), closed, hour: i.hour, nightWindow: i.nightWindow });
     })
     .sort((a, b) => a.id - b.id);
+  const up = watched.filter((c) => !c.down);
+  const down = watched.filter((c) => c.down).map((c) => c.id);
   return {
-    cameras: watched.filter((c) => dutyCovers(c.duty)).map((c) => c.id),
+    cameras: up.filter((c) => dutyCovers(c.duty)).map((c) => c.id),
     blocked: null,
-    held: watched.filter((c) => !dutyCovers(c.duty)).map((c) => ({ id: c.id, duty: c.duty })),
+    held: up.filter((c) => !dutyCovers(c.duty)).map((c) => ({ id: c.id, duty: c.duty })),
+    ...(down.length ? { down } : {}),
   };
 }
 
@@ -294,10 +303,43 @@ export function vouchParam(v: Vouch, opts: { quietOn: boolean; galleryMatch: boo
     : { send: false, counter: "sighting_sentinel_ohne_beleg", note: "" };
 }
 
-/** Faellt eine Kamera aus der Liste? Dann geht das Lebenszeichen sofort hinaus. */
+/** Faellt eine Kamera aus der Liste? */
 export function coverageShrank(prev: readonly number[], next: readonly number[]): boolean {
   const now = new Set(next);
   return prev.some((id) => !now.has(id));
+}
+
+/**
+ * Soll das Lebenszeichen sofort hinaus? Nur wenn die Cloud an den gemeldeten
+ * Kameras schweigt (HUB_SENTINEL_CLOUD_QUIET an) und eine davon wegfaellt:
+ * Dann muss sie es gleich erfahren. Ist der Schalter aus, meldet die Cloud
+ * ohnehin selbst, und die Liste geht mit dem naechsten Lebenszeichen mit.
+ */
+export function earlyReportDue(quietOn: boolean, prev: readonly number[] | null, next: readonly number[]): boolean {
+  return quietOn && prev !== null && coverageShrank(prev, next);
+}
+
+/** Schalter aus: so viel Abstand zwischen zwei Log-Zeilen zur Liste (coverageLogDue). */
+export const COVERAGE_LOG_GAP_MS = 10 * 60_000;
+
+/**
+ * Kommt die Aenderung der Liste ins Log? Mit HUB_SENTINEL_CLOUD_QUIET an
+ * jede, denn sie bestimmt, wer meldet. Ist der Schalter aus, wirkt die Liste
+ * nicht; tagsueber wechselt sie mit jeder Person. Dann genuegt eine Zeile je
+ * COVERAGE_LOG_GAP_MS, ausser die Liste wird leer oder fuellt sich wieder
+ * (Bildmodell, Zustellung, Stundenlimit). Jeden Wechsel zaehlt der Aufrufer.
+ */
+export function coverageLogDue(i: {
+  quietOn: boolean;
+  prev: readonly number[] | null;
+  next: readonly number[];
+  /** Zeit der letzten Zeile; null = noch keine. */
+  lastLogAt: number | null;
+  now: number;
+}): boolean {
+  if (i.quietOn || i.prev === null || i.lastLogAt === null) return true;
+  if (i.prev.length === 0 || i.next.length === 0) return true;
+  return i.now - i.lastLogAt >= COVERAGE_LOG_GAP_MS;
 }
 
 /**
@@ -315,7 +357,10 @@ export function coverageLine(
   const same = prev !== null && prev.length === next.cameras.length && prev.every((id, k) => id === next.cameras[k]);
   if (same || (prev === null && next.cameras.length === 0)) return null;
   const name = (id: number) => names.get(id) ?? `#${id}`;
-  const held = next.held.map((h) => `${name(h.id)} – ${DUTY_TEXT[h.duty]}`).join("; ");
+  const held = [
+    ...next.held.map((h) => `${name(h.id)} – ${DUTY_TEXT[h.duty]}`),
+    ...(next.down ?? []).map((id) => `${name(id)} – nicht erreichbar`),
+  ].join("; ");
   if (!quietOn) {
     if (next.cameras.length === 0) {
       const why = next.blocked ?? held;

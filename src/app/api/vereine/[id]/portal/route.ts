@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionWithDb } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { generatePortalToken, PORTAL_OPENABLE_TYPES } from "@/lib/verein-portal";
+import { portalOpenable } from "@/lib/verein-portal-rules";
 
 const putSchema = z.object({
   enabled: z.boolean(),
@@ -70,11 +71,14 @@ async function serialize(vereinId: number, accountId: number) {
     prisma.service.findMany({ where: { accountId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.device.findMany({
       where: { accountId, type: { in: [...PORTAL_OPENABLE_TYPES] } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, type: true, category: true },
       orderBy: { name: "asc" },
     }),
     prisma.camera.findMany({ where: { accountId, kind: "DOORBIRD" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
+  // Ohne reine Sensoren (Tuerkontakt): Sie koennen nichts oeffnen; ein frueher
+  // freigegebener faellt beim naechsten Speichern heraus.
+  const openable = devices.filter(portalOpenable);
   return {
     token: verein?.portalToken ?? null,
     enabled: verein?.portalEnabled ?? false,
@@ -83,13 +87,13 @@ async function serialize(vereinId: number, accountId: number) {
     billingContact: verein?.billingContact ?? null,
     leadMinutes: verein?.portalLeadMinutes ?? 30,
     trailMinutes: verein?.portalTrailMinutes ?? 30,
-    deviceIds: verein?.portalDeviceIds ?? [],
+    deviceIds: (verein?.portalDeviceIds ?? []).filter((id) => openable.some((d) => d.id === id)),
     doorbirdIds: verein?.portalDoorbirdIds ?? [],
     maxOpenBookings: verein?.portalMaxOpenBookings ?? null,
     maxInclusivePerMonth: verein?.portalMaxInclusivePerMonth ?? null,
     services: verein?.bookableServices ?? [],
     allServices: services,
-    allDevices: devices,
+    allDevices: openable.map((d) => ({ id: d.id, name: d.name })),
     allDoorbirds: doorbirds,
   };
 }
@@ -120,7 +124,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const [validDevices, validDoorbirds] = await Promise.all([
     prisma.device.findMany({
       where: { accountId, id: { in: data.deviceIds }, type: { in: [...PORTAL_OPENABLE_TYPES] } },
-      select: { id: true },
+      select: { id: true, type: true, category: true },
     }),
     prisma.camera.findMany({ where: { accountId, id: { in: data.doorbirdIds }, kind: "DOORBIRD" }, select: { id: true } }),
   ]);
@@ -135,7 +139,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         billingContact: data.billingContact || null,
         portalLeadMinutes: data.leadMinutes,
         portalTrailMinutes: data.trailMinutes,
-        portalDeviceIds: validDevices.map((d) => d.id),
+        portalDeviceIds: validDevices.filter(portalOpenable).map((d) => d.id),
         portalDoorbirdIds: validDoorbirds.map((c) => c.id),
         ...(data.maxOpenBookings !== undefined ? { portalMaxOpenBookings: data.maxOpenBookings } : {}),
         ...(data.maxInclusivePerMonth !== undefined ? { portalMaxInclusivePerMonth: data.maxInclusivePerMonth } : {}),

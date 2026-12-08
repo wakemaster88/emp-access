@@ -6,6 +6,18 @@
 import { addCalendarDays, berlinYmd } from "@/lib/berlin-day";
 import { csvQuote, csvTextCell } from "@/lib/csv-cell";
 
+/** Geraetetypen, die als Tuer/Tor oeffnen koennen (keine Lampen, Ventile, Maeher). */
+export const PORTAL_OPENABLE_TYPES = ["SHELLY", "NUKI_SMARTLOCK", "LOQED_SMARTLOCK", "RASPBERRY_PI"] as const;
+
+/**
+ * Darf das Portal das Geraet als Tuer oder Tor anbieten? Der Typ muss oeffnen
+ * koennen, und es darf kein reiner Sensor sein: Ein Tuerkontakt meldet nur,
+ * ob die Tuer offen steht. Im Portal waere er ein Knopf, der nie oeffnet.
+ */
+export function portalOpenable(device: { type: string; category: string | null }): boolean {
+  return (PORTAL_OPENABLE_TYPES as readonly string[]).includes(device.type) && device.category !== "SENSOR";
+}
+
 export type PortalSlotState = "free" | "taken" | "mine" | "past";
 
 export interface PortalSlot {

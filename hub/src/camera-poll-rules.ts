@@ -661,6 +661,27 @@ export function pollOrder<T extends { failStreak: number }>(due: T[]): T[] {
   return [...due.filter((c) => c.failStreak === 0), ...due.filter((c) => c.failStreak > 0)];
 }
 
+/** Nach so langer Zeit ohne Antwort gilt eine Kamera als ausgefallen (HUB_CAMERA_DOWN_END_MS). */
+export const CAMERA_DOWN_END_MS_DEFAULT = 120_000;
+
+/** HUB_CAMERA_DOWN_END_MS lesen; unter 10 Sekunden oder unlesbar gilt der Standard. */
+export function cameraDownEndMs(raw: string | undefined): number {
+  const n = Number((raw ?? "").trim() || NaN);
+  return Number.isFinite(n) && n >= 10_000 ? n : CAMERA_DOWN_END_MS_DEFAULT;
+}
+
+/**
+ * Ist die Kamera ausgefallen, nicht nur ein Abruf verpasst? Antwortet sie
+ * nicht, bleibt ihr letzter Alarmstand stehen: Ein Personen-Ereignis liefe in
+ * der Cloud und fuer den Waechter weiter, bis sie wieder antwortet (bei
+ * abgeschaltetem Strom Tage). Ab `afterMs` seit Ausfallbeginn enden deshalb
+ * ihre laufenden Ereignisse, und der Waechter fuehrt sie nicht mehr als
+ * bewacht. `downSince` null = sie antwortet.
+ */
+export function cameraDownLong(downSince: number | null, now: number, afterMs: number): boolean {
+  return downSince !== null && now - downSince >= afterMs;
+}
+
 /**
  * Abstand der Suche nach einer nicht erreichbaren Kamera unter neuer Adresse.
  * Ein Adresswechsel (DHCP, anderes VLAN) zeigt sich in den ersten Minuten;

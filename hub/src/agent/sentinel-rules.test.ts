@@ -6,6 +6,7 @@ import {
   FACE_WAIT_MS,
   SECOND_LOOK_DELAYS_MS,
   afterCalm,
+  alarmView,
   decidePerson,
   emptyLookOverruled,
   needsSecondLook,
@@ -156,4 +157,19 @@ test("„Unauffällig“ ist bei einer Person nicht endgültig, wenn die Gesicht
   assert.deepEqual(afterCalm({ ...base, secondLook: "offen", faceSeenAt: T + 1_000 }), { then: "gesicht" });
   // Fahrzeug: ein Gesicht aendert am „unauffällig“ nichts.
   assert.deepEqual(afterCalm({ ...base, isPerson: false, secondLook: null, faceSeenAt: T }), { then: "unauffaellig" });
+});
+
+test("alarmView: Nahaufnahme ohne Person lässt Text und Bild der Übersicht stehen", () => {
+  const overview = "Eine Person geht am Zaun entlang.";
+  // Übliche Nahaufnahme: ihre Beschreibung, ihr Bild.
+  assert.deepEqual(alarmView(overview, { was: "Mann in dunkler Jacke trägt eine Kiste.", personen: 1 }), {
+    was: "Mann in dunkler Jacke trägt eine Kiste.",
+    closeUp: true,
+  });
+  // Nahaufnahme zeigt niemanden, Gesicht oder Tracker belegen aber eine Person.
+  assert.deepEqual(alarmView(overview, { was: "Keine Personen sind im Bild zu sehen.", personen: 0 }), { was: overview, closeUp: false });
+  // Antwort ohne Beschreibung: Text der Übersicht, Bild der Nahaufnahme.
+  assert.deepEqual(alarmView(overview, { was: "", personen: 1 }), { was: overview, closeUp: true });
+  // Nahaufnahme nicht bewertet (Bildmodell-Fehler).
+  assert.deepEqual(alarmView(overview, null), { was: overview, closeUp: true });
 });

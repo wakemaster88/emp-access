@@ -1,15 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  COVERAGE_LOG_GAP_MS,
   COVER_TICK_MAX_AGE_MS,
   INSPECT_COVER_MAX_MS,
   cameraDuty,
   cloudQuietOn,
   coverageLine,
+  coverageLogDue,
   coverageReport,
   coverageShrank,
   coveredCameras,
   dutyCovers,
+  earlyReportDue,
   inspectionsInLastHour,
   vouchFor,
   vouchParam,
@@ -381,4 +384,59 @@ test("vouchParam: sentinel=1 nur mit Schalter, Beleg und ohne Treffer der Galler
     assert.equal(r.counter, counter, name);
   }
   assert.match(vouchParam(ok, { quietOn: false, galleryMatch: false }).note, /Cloud meldet selbst/);
+});
+
+test("coveredCameras: eine Kamera, die länger nicht antwortet, steht nicht in der Liste", () => {
+  const c = coveredCameras({
+    ...base,
+    cams: [
+      { id: 9, mode: "raum", roomClosed: true, duty: "frei", down: true },
+      { id: 8, mode: "raum", roomClosed: null, duty: "frei", down: false },
+      { id: 3, mode: "nachts", roomClosed: false, duty: "offen", down: true },
+      // Nicht bewacht (Raum offen): steht auch ausgefallen nirgends.
+      { id: 12, mode: "raum", roomClosed: false, duty: "frei", down: true },
+    ],
+  });
+  assert.deepEqual(c, { cameras: [8], blocked: null, held: [], down: [3, 9] });
+  // Ohne ausgefallene Kamera bleibt das Ergebnis wie bisher (kein Feld down).
+  assert.deepEqual(coveredCameras({ ...base, cams: [{ id: 8, mode: "raum", roomClosed: null, duty: "frei" }] }), { cameras: [8], blocked: null, held: [] });
+});
+
+test("coverageLine: ausgefallene Kameras stehen mit Grund in der Zeile", () => {
+  const names = new Map([
+    [8, "Umkleide"],
+    [9, "Eingang"],
+  ]);
+  assert.equal(
+    coverageLine([8, 9], { cameras: [9], blocked: null, held: [], down: [8] }, names, false),
+    "Wächter: meldet der Cloud 1 bewachte Kamera(s): Eingang (ohne laufende Bewertung: Umkleide – nicht erreichbar) " +
+      "– die Cloud meldet unbekannte Personen weiter selbst (HUB_SENTINEL_CLOUD_QUIET aus)"
+  );
+  assert.equal(
+    coverageLine([8], { cameras: [], blocked: null, held: [], down: [8] }, names),
+    "Wächter: Cloud meldet unbekannte Personen wieder an allen Kameras selbst (Umkleide – nicht erreichbar)"
+  );
+});
+
+test("earlyReportDue: das Lebenszeichen geht nur vorzeitig hinaus, wenn die Cloud an der Liste hängt", () => {
+  assert.equal(earlyReportDue(true, [8, 9], [9]), true);
+  assert.equal(earlyReportDue(true, [9], [8, 9]), false, "Kamera kommt dazu");
+  assert.equal(earlyReportDue(true, null, []), false, "erster Takt");
+  // Schalter aus: Die Cloud meldet ohnehin selbst, die Liste geht mit dem nächsten Lebenszeichen mit.
+  assert.equal(earlyReportDue(false, [8, 9], [9]), false);
+  assert.equal(earlyReportDue(false, [8, 9], []), false);
+});
+
+test("coverageLogDue: mit Schalter an jede Änderung, sonst höchstens alle zehn Minuten", () => {
+  const t0 = 1_000_000;
+  const off = { quietOn: false, prev: [8, 9], next: [9], lastLogAt: t0 };
+  assert.equal(coverageLogDue({ ...off, quietOn: true, now: t0 + 1_000 }), true);
+  assert.equal(coverageLogDue({ ...off, now: t0 + 1_000 }), false);
+  assert.equal(coverageLogDue({ ...off, now: t0 + COVERAGE_LOG_GAP_MS - 1 }), false);
+  assert.equal(coverageLogDue({ ...off, now: t0 + COVERAGE_LOG_GAP_MS }), true);
+  // Erste Zeile und jeder Wechsel von oder zu einer leeren Liste stehen immer im Log.
+  assert.equal(coverageLogDue({ ...off, lastLogAt: null, now: t0 }), true);
+  assert.equal(coverageLogDue({ ...off, prev: null, now: t0 + 1_000 }), true);
+  assert.equal(coverageLogDue({ ...off, next: [], now: t0 + 1_000 }), true, "Liste wird leer");
+  assert.equal(coverageLogDue({ ...off, prev: [], next: [8], now: t0 + 1_000 }), true, "Liste füllt sich wieder");
 });
