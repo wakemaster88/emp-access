@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireRider } from "@/lib/rider-auth";
 import { daysUntil, fmtDay } from "@/lib/rider-format";
@@ -12,6 +13,7 @@ import { RiderKasseCode } from "@/components/rider/rider-kasse-code";
 import "./profil.css";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Profil" };
 
 /**
  * Profil: oben Bild, Name und persönliche Daten (änderbar), dann Abo,

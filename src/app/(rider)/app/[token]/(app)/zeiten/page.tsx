@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
 import { requireRider } from "@/lib/rider-auth";
@@ -5,6 +6,9 @@ import { loadRiderSchedules } from "@/lib/rider-opening";
 import { calendarDayLabel, calendarMonth, calendarMonthKey } from "@/lib/rider-calendar";
 import { berlinYmd } from "@/lib/berlin-day";
 import { RIDER_LOCATION } from "@/lib/rider-shop";
+import { RiderBack } from "@/components/rider/rider-back";
+
+export const metadata: Metadata = { title: "Öffnungszeiten" };
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +46,7 @@ export default async function RiderOpeningCalendar({
 
   return (
     <>
-      <Link href={base} style={{ minHeight: 44, display: "flex", alignItems: "center", gap: 6, textDecoration: "none", fontWeight: 500 }}>
-        {CHEVRON("M15 5l-7 7 7 7")}
-        Zurück zum Start
-      </Link>
+      <RiderBack href={base} label="Start" />
       <h1 className="rd-display rd-h1">Öffnungszeiten</h1>
 
       {!schedule || !month ? (
@@ -81,10 +82,14 @@ export default async function RiderOpeningCalendar({
               )}
             </div>
             <div className="rd-cal-grid" role="grid" aria-label={`${schedule.name}, ${month.title}`}>
-              {WEEKDAYS.map((w) => (
-                <div key={w} className="rd-cal-wd" role="columnheader">{w}</div>
-              ))}
-              {month.weeks.flat().map((d) => {
+              <div className="rd-cal-row" role="row">
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="rd-cal-wd" role="columnheader">{w}</div>
+                ))}
+              </div>
+              {month.weeks.map((week) => (
+                <div key={week[0].ymd} className="rd-cal-row" role="row">
+                  {week.map((d) => {
                 const cls = [
                   "rd-cal-day",
                   !d.inMonth && "rd-cal-out",
@@ -96,13 +101,18 @@ export default async function RiderOpeningCalendar({
                   .filter(Boolean)
                   .join(" ");
                 const label = `${calendarDayLabel(d.ymd)}${d.today ? " (heute)" : ""}: ${d.open ? `${d.hours} Uhr` : "geschlossen"}${d.note ? `, ${d.note}` : ""}`;
-                return (
-                  <div key={d.ymd} className={cls} role="gridcell" aria-label={d.inMonth ? label : undefined} aria-hidden={d.inMonth ? undefined : true}>
-                    <span className="rd-cal-num">{Number(d.ymd.slice(8, 10))}</span>
-                    {d.inMonth && d.open && <span className="rd-cal-hours">{d.hours?.replace(" und ", " ")}</span>}
-                  </div>
-                );
-              })}
+                    return (
+                      // Tage außerhalb des Monats sind unsichtbare Platzhalter (rd-cal-out), bleiben aber Zellen der Zeile.
+                      // Vorgelesen wird der ganze Satz („Mi, 02.12.: 13–17 Uhr“), die Kurzform ist nur fürs Auge.
+                      <div key={d.ymd} className={cls} role="gridcell">
+                        {d.inMonth && <span className="rd-sr">{label}</span>}
+                        <span className="rd-cal-num" aria-hidden="true">{Number(d.ymd.slice(8, 10))}</span>
+                        {d.inMonth && d.open && <span className="rd-cal-hours" aria-hidden="true">{d.hours?.replace(" und ", " ")}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
             <div className="rd-cal-legend rd-muted">
               <span><i className="rd-cal-key rd-cal-key-open" />geöffnet</span>

@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AwardBadge } from "@/components/rider/award-badge";
 import { GiftIcon, LockIcon, TierTag } from "@/components/rider/award-parts";
 import { RiderShare } from "@/components/rider/rider-share";
+import { RiderLadder } from "@/components/rider/rider-ladder";
 import { CATEGORY_LABEL, awardCountable, awardFace, awardHowText, awardRemainingText, awardUnit, tierRank } from "@/lib/awards";
 import { berlinYmd } from "@/lib/berlin-day";
 import { formatDegrees } from "@/lib/gamification";
@@ -13,6 +15,7 @@ import { fmtDay, validityText } from "@/lib/rider-format";
 import { RIDER_LOCATION } from "@/lib/rider-shop";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Award" };
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
 
@@ -96,7 +99,7 @@ export default async function RiderAwardDetail({ params }: { params: Promise<{ t
         <div className="rd-card rd-aw-reward">
           <span className="rd-aw-gift"><GiftIcon size={22} /></span>
           <div className="rd-grow">
-            <span className="rd-label">Dein Gutschein</span>
+            <span className="rd-label">{a.unlocked ? "Dein Gutschein" : "Dafür gibt es"}</span>
             <div className="rd-aw-rw">{a.voucherLabel}</div>
             <div className="rd-muted" style={{ fontSize: 12.5, marginTop: 4 }}>
               {!a.unlocked && "Landet beim Freischalten automatisch unter „Gutscheine“."}
@@ -142,7 +145,7 @@ export default async function RiderAwardDetail({ params }: { params: Promise<{ t
       {ladder.length > 1 && (
         <section>
           <div className="rd-aw-sec-h"><span className="rd-label">Die Reihe</span></div>
-          <div className="rd-aw-ladder">
+          <RiderLadder>
             {ladder.map((s) => {
               const face = awardFace(s);
               return (
@@ -160,7 +163,7 @@ export default async function RiderAwardDetail({ params }: { params: Promise<{ t
                 </Link>
               );
             })}
-          </div>
+          </RiderLadder>
         </section>
       )}
     </>

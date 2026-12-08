@@ -42,6 +42,23 @@ export const METRIC_LABEL: Record<GamiMetric, string> = {
   SEASONS: "Saisons",
 };
 
+const METRIC_LABEL_ONE: Record<GamiMetric, string> = {
+  VISIT_DAYS: "Besuchstag",
+  STARTS: "Start",
+  STREAK_WEEKS: "Woche in Serie",
+  EARLY_DAYS: "Tag mit Start in der ersten Stunde",
+  WEEKENDS: "Wochenende in Folge",
+  EVENT_DAYS: "Aktionstag",
+  OPENING_DAY: "Erster Tag der Saison",
+  COLD_DAYS: "Tag mit kaltem Wasser",
+  SEASONS: "Saison",
+};
+
+/** Zählart passend zur Zahl davor: „1 Start“, „4 Starts“, „0 von 1 Start“. */
+export function metricLabelFor(metric: GamiMetric, n: number): string {
+  return n === 1 ? METRIC_LABEL_ONE[metric] : METRIC_LABEL[metric];
+}
+
 export const PERIOD_LABEL: Record<GamiPeriod, string> = {
   SEASON: "Saison",
   MONTH: "Monat",
@@ -373,7 +390,7 @@ export function milestoneConditionText(m: {
     const water = m.tempBelow != null ? `Wasser unter ${formatDegrees(m.tempBelow)} °C` : "kaltem Wasser";
     return `${days} mit ${water} · ${PERIOD_LABEL[m.period]}`;
   }
-  return `${m.threshold.toLocaleString("de-DE")} ${METRIC_LABEL[m.metric]} · ${PERIOD_LABEL[m.period]}`;
+  return `${m.threshold.toLocaleString("de-DE")} ${metricLabelFor(m.metric, m.threshold)} · ${PERIOD_LABEL[m.period]}`;
 }
 
 export type BenefitVoucherState = "open" | "redeemed" | "expired" | "disabled";
@@ -580,7 +597,7 @@ export function challengeConditionText(c: {
 }): string {
   switch (c.kind) {
     case "TASK":
-      return `${c.threshold ?? 0} ${METRIC_LABEL[c.metric]}`;
+      return `${c.threshold ?? 0} ${metricLabelFor(c.metric, c.threshold ?? 0)}`;
     case "TOP_X":
       return `Top ${c.topCount ?? 0} nach ${METRIC_LABEL[c.metric]}`;
     case "PHOTO":

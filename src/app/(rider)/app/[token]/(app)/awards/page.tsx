@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
 import { AwardBadge } from "@/components/rider/award-badge";
@@ -11,6 +12,7 @@ import { requireRider } from "@/lib/rider-auth";
 import { fmtDay } from "@/lib/rider-format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Awards" };
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
 

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
 import { AwardBadge } from "@/components/rider/award-badge";
@@ -10,6 +11,7 @@ import { RiderSkills } from "@/components/rider/rider-skills";
 import { loadRiderSkills } from "@/lib/rider-skills";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Gutscheine" };
 
 const QR_ICON = (
   <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

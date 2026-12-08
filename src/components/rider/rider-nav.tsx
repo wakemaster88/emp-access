@@ -12,6 +12,9 @@ const ICONS = {
   profil: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
 };
 
+/** Unterseiten, die vom Start aus erreicht werden: dort bleibt „Start“ markiert. */
+const START_SUBPAGES = ["zeiten", "abos", "rueckblick"];
+
 /** Ab so viel Scrollweg nach unten wird die Leiste kompakt (nur Symbole). */
 const COMPACT_AFTER_PX = 64;
 /** Kleine Zitterbewegungen beim Scrollen ignorieren. */
@@ -65,7 +68,7 @@ export function RiderNav({ base }: { base: string }) {
   const pathname = usePathname();
   const compact = useCompactOnScroll(pathname);
   const items = [
-    { key: "start" as const, label: "Start", href: base, active: pathname === base },
+    { key: "start" as const, label: "Start", href: base, active: pathname === base || START_SUBPAGES.some((p) => pathname.startsWith(`${base}/${p}`)) },
     { key: "awards" as const, label: "Awards", href: `${base}/awards`, active: pathname.startsWith(`${base}/awards`) },
     { key: "challenges" as const, label: "Challenges", href: `${base}/challenges`, active: pathname.startsWith(`${base}/challenges`) },
     { key: "gutscheine" as const, label: "Gutscheine", href: `${base}/gutscheine`, active: pathname.startsWith(`${base}/gutscheine`) },

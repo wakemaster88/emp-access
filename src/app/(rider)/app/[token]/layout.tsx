@@ -15,7 +15,8 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const name = (await loadRiderAccountName(token).catch(() => null)) ?? "Deine Saison";
   const brand = APP_BRAND[await riderAppKind()];
   return {
-    title: `${brand.name} · ${name}`,
+    // Unterseiten setzen nur ihren Namen („Gutscheine“), der Rest kommt von hier.
+    title: { default: `${brand.name} · ${name}`, template: `%s · ${brand.name}` },
     icons: {
       icon: [
         { url: `/app-icons/${brand.icon}-32.png`, sizes: "32x32", type: "image/png" },

@@ -545,7 +545,9 @@ es auf iPhone und iPad Push-Nachrichten, Vollbild und ein Startbild.
 - **Mitarbeiter-PWA** (`/m/<token>`): Manifest pro Person, Installationshinweis
   unten auf der Seite.
 - **Offline**: Der Service Worker (`public/sw.js`) zeigt ohne Netz `/offline`
-  statt der Browser-Fehlerseite und hält statische Dateien im Cache. `/api`
+  statt der Browser-Fehlerseite und hält statische Dateien im Cache. Die
+  Kunden-App (`/app`, `/beach`) hat ihre eigene Offline-Seite im Look der App
+  (`public/offline-app.html`), mit Taste zur gespeicherten Startseite. `/api`
   wird nie gecacht. Bei Änderungen an `sw.js` die `VERSION`-Konstante anheben.
 - **Startbilder und Maskable-Icons** liegen unter `public/splash` bzw.
   `public/icon-*-maskable.png` und werden mit `npm run pwa-assets` aus

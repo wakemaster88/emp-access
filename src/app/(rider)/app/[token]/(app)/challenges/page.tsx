@@ -1,13 +1,15 @@
+import type { Metadata } from "next";
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
 import { findRiderAuthProfileCached, requireRider, riderFamilyView } from "@/lib/rider-auth";
 import { mayVote } from "@/lib/challenge-voting";
 import { RiderChallengeVoting } from "@/components/rider/rider-challenge-voting";
 import { loadRiderChallengesCached, type RiderChallenge } from "@/lib/rider-challenges";
-import { METRIC_LABEL } from "@/lib/gamification";
+import { metricLabelFor } from "@/lib/gamification";
 import { ChallengePrize, challengeTimeText as timeText } from "@/components/rider/rider-challenge-parts";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Challenges" };
 
 interface Viewer {
   token: string;
@@ -30,7 +32,6 @@ function asShown(c: RiderChallenge, name: string | null): RiderChallenge {
 }
 
 function ChallengeCard({ c, viewer }: { c: RiderChallenge; viewer: Viewer }) {
-  const metric = METRIC_LABEL[c.metric];
   return (
     <div className="rd-card" style={{ gap: 10 }}>
       <div className="rd-card-head">
@@ -48,11 +49,11 @@ function ChallengeCard({ c, viewer }: { c: RiderChallenge; viewer: Viewer }) {
 
       {c.kind === "TASK" && c.phase !== "upcoming" && c.threshold != null && (
         <>
-          <div className="rd-bar" role="img" aria-label={`${Math.min(c.value, c.threshold)} von ${c.threshold} ${metric}`}>
+          <div className="rd-bar" role="img" aria-label={`${Math.min(c.value, c.threshold)} von ${c.threshold} ${metricLabelFor(c.metric, c.threshold)}`}>
             <i style={{ width: `${Math.min(100, Math.round((c.value / c.threshold) * 100))}%` }} />
           </div>
           <div className="rd-between">
-            <b>{Math.min(c.value, c.threshold)} von {c.threshold} {metric}</b>
+            <b>{Math.min(c.value, c.threshold)} von {c.threshold} {metricLabelFor(c.metric, c.threshold)}</b>
             {c.won && c.phase === "running" && <span className="rd-muted">{timeText(c)}</span>}
           </div>
         </>
@@ -63,8 +64,8 @@ function ChallengeCard({ c, viewer }: { c: RiderChallenge; viewer: Viewer }) {
           <div className="rd-between">
             <b>
               {viewer.shownName
-                ? c.rank != null ? `${viewer.shownName} ist auf Platz ${c.rank} · ${c.value} ${metric}` : `${viewer.shownName} ist noch nicht dabei`
-                : c.rank != null ? `Du bist auf Platz ${c.rank} · ${c.value} ${metric}` : "Du bist noch nicht dabei"}
+                ? c.rank != null ? `${viewer.shownName} ist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : `${viewer.shownName} ist noch nicht dabei`
+                : c.rank != null ? `Du bist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : "Du bist noch nicht dabei"}
             </b>
             <span className="rd-muted">{c.participants} Fahrer dabei</span>
           </div>

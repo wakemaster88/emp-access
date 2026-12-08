@@ -42,14 +42,15 @@ test("Offline-Seite braucht ohne Netz keine weiteren Dateien", () => {
 });
 
 /** Service Worker mit Attrappen für Netz und Cache; gibt die registrierten Ereignisse zurück. */
-function runServiceWorker(store: Map<string, Response>) {
+function runServiceWorker(store: Map<string, Response>, riderPages = new Map<string, Response>()) {
   const handlers: Record<string, (event: unknown) => void> = {};
   const added: string[] = [];
   const cache = {
     addAll: async (urls: string[]) => {
       added.push(...urls);
     },
-    match: async () => undefined,
+    // Lokale Kopien der Kunden-App, Schlüssel ist die volle Adresse.
+    match: async (key: unknown) => riderPages.get(String(key)),
     keys: async () => [],
     put: async () => {},
     delete: async () => true,
@@ -80,8 +81,8 @@ function runServiceWorker(store: Map<string, Response>) {
   return { handlers, added };
 }
 
-async function navigateOffline(path: string, store: Map<string, Response>) {
-  const { handlers } = runServiceWorker(store);
+async function navigateOffline(path: string, store: Map<string, Response>, riderPages?: Map<string, Response>) {
+  const { handlers } = runServiceWorker(store, riderPages);
   let answer: Promise<Response> | null = null;
   handlers.fetch({
     request: { method: "GET", url: `https://example.test${path}`, mode: "navigate", headers: new Headers() },
@@ -103,7 +104,7 @@ test("Ohne Netz zeigt der Service Worker die vorab geladene Offline-Seite", asyn
   const page = new Response("<!doctype html>offline", { headers: { "Content-Type": "text/html" } });
   const store = new Map([["/offline.html", page]]);
   assert.equal(await (await navigateOffline("/dashboard", store)).text(), "<!doctype html>offline");
-  // Kunden-App ohne gespeicherte Kopie: ebenfalls die Offline-Seite.
+  // Kunden-App, deren eigene Offline-Seite (noch) nicht im Cache liegt: die allgemeine.
   const rider = new Response("<!doctype html>offline", { headers: { "Content-Type": "text/html" } });
   assert.equal(
     await (await navigateOffline("/app/abcdefghijklmnopqrstuv", new Map([["/offline.html", rider]]))).text(),
@@ -115,4 +116,77 @@ test("Fehlt die Offline-Seite im Cache, kommt eine schlichte Textantwort", async
   const res = await navigateOffline("/dashboard", new Map());
   assert.equal(res.status, 503);
   assert.equal(await res.text(), "Offline");
+});
+
+const RIDER_TOKEN = "abcdefghijklmnopqrstuv";
+
+function riderOfflinePage() {
+  const html = readFileSync(join(process.cwd(), "public/offline-app.html"), "utf8");
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+/** Gespeicherte Kopie einer Seite der Kunden-App, `ageMs` alt. */
+function riderCopy(ageMs = 60_000) {
+  return new Response("<!doctype html>start", {
+    headers: { "Content-Type": "text/html", "x-emp-cached-at": String(Date.now() - ageMs) },
+  });
+}
+
+test("Offline-Seite der Kunden-App ist eigenständig und wird vorab geladen", () => {
+  const { PRECACHE } = loadServiceWorker();
+  assert.ok(PRECACHE.includes("/offline-app.html"));
+  const html = readFileSync(join(process.cwd(), "public/offline-app.html"), "utf8");
+  assert.match(html, /^<!doctype html>/i);
+  assert.match(html, /<html lang="de">/);
+  assert.match(html, /<h1>Gerade offline<\/h1>/);
+  assert.doesNotMatch(html, /<script/i, "kein Skript");
+  assert.doesNotMatch(html, /<link\b/i, "keine nachgeladenen Stylesheets oder Icons");
+  assert.doesNotMatch(html, /\bsrc=/i, "keine Bilder oder Skripte von außen");
+  assert.doesNotMatch(html, /url\(/i, "keine Hintergrundbilder oder Schriften");
+  assert.doesNotMatch(html, /@import/i);
+  // Beide Tasten laden ab Werk dieselbe Adresse neu; „Zum Start“ ist versteckt.
+  assert.deepEqual(html.match(/href="[^"]*"/g), ['href=""', 'href=""']);
+  assert.match(html, /<a class="btn ghost" data-start hidden id="start" href="">/);
+});
+
+test("Kunden-App ohne Netz: eigene Offline-Seite, für /app und /beach", async () => {
+  const store = () => new Map([["/offline-app.html", riderOfflinePage()], ["/offline.html", new Response("verwaltung")]]);
+  for (const path of [`/app/${RIDER_TOKEN}/awards`, `/beach/${RIDER_TOKEN}`, "/app", "/app/anmelden"]) {
+    const html = await (await navigateOffline(path, store())).text();
+    assert.match(html, /Gerade offline/, path);
+    // Ohne gespeicherte Startseite bleibt „Zum Start“ versteckt.
+    assert.match(html, /data-start hidden id="start" href=""/, path);
+  }
+  // Die Verwaltung behält ihre Seite.
+  assert.equal(await (await navigateOffline("/dashboard", store())).text(), "verwaltung");
+});
+
+test("Kunden-App ohne Netz: Taste zur gespeicherten Startseite", async () => {
+  const store = () => new Map([["/offline-app.html", riderOfflinePage()]]);
+  const start = `https://example.test/app/${RIDER_TOKEN}`;
+
+  const html = await (await navigateOffline(`/app/${RIDER_TOKEN}/awards`, store(), new Map([[start, riderCopy()]]))).text();
+  assert.match(html, new RegExp(`<a class="btn ghost" id="start" href="/app/${RIDER_TOKEN}">`));
+  assert.doesNotMatch(html, / data-start hidden/);
+  assert.match(html, /<p>Deine Startseite ist gespeichert/);
+
+  // Beach Pass hat seine eigene Startseite; die Kopie von /app zählt dort nicht.
+  const beach = await (await navigateOffline(`/beach/${RIDER_TOKEN}/profil`, store(), new Map([[start, riderCopy()]]))).text();
+  assert.match(beach, /data-start hidden id="start" href=""/);
+
+  // Kopie älter als die Aufbewahrung: die App würde sie nicht mehr zeigen.
+  const old = await (
+    await navigateOffline(`/app/${RIDER_TOKEN}/awards`, store(), new Map([[start, riderCopy(15 * 86_400_000)]]))
+  ).text();
+  assert.match(old, /data-start hidden id="start" href=""/);
+
+  // Nur Zeichen eines Tokens wandern in die Seite.
+  const odd = await (await navigateOffline(`/app/${RIDER_TOKEN}%22%3E/awards`, store(), new Map([[start, riderCopy()]]))).text();
+  assert.match(odd, /data-start hidden id="start" href=""/);
+});
+
+test("Kunden-App ohne Netz: liegt die gewünschte Seite lokal vor, kommt sie statt der Offline-Seite", async () => {
+  const start = `https://example.test/app/${RIDER_TOKEN}`;
+  const res = await navigateOffline(`/app/${RIDER_TOKEN}`, new Map([["/offline-app.html", riderOfflinePage()]]), new Map([[start, riderCopy()]]));
+  assert.equal(await res.text(), "<!doctype html>start");
 });
