@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "relation": "self",
+  "person": {
+    "firstName": "Mara",
+    "lastName": "Muster",
+    "birthDate": "1990-04-12",
+    "photo": "/api/rider/token-mara-0123456789ab/person/photo?v=3",
+    "email": "mara@example.com",
+    "birthDateLocked": false,
+    "editable": true,
+    "managed": false
+  },
+  "subtitle": "„Mara M.“ · mara@example.com",
+  "abo": {
+    "title": "Dein Abo",
+    "name": "Ride Abo",
+    "active": true,
+    "pillText": "aktiv",
+    "text": "Gültig bis 28.02.2027 · noch 82 Tage",
+    "areas": [
+      "Seilbahn A",
+      "Übungslift"
+    ]
+  },
+  "kasseCode": true,
+  "nickname": "Mara M.",
+  "showInRanking": true,
+  "canEditNickname": true,
+  "family": {
+    "members": [
+      {
+        "profileId": 12,
+        "token": "token-mara-0123456789ab",
+        "name": "Mara",
+        "adult": true,
+        "hasLogin": true,
+        "self": true
+      },
+      {
+        "profileId": 13,
+        "token": "token-jonas-0123456789a",
+        "name": "Jonas",
+        "adult": false,
+        "hasLogin": false,
+        "self": false
+      }
+    ],
+    "childOfFamily": false
+  },
+  "security": {
+    "hasPassword": true,
+    "passkeys": 1
+  },
+  "note": null
+}

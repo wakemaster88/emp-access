@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "token": "token-jonas-0123456789a",
+  "access": "setup",
+  "label": "Willkommen bei Tuttenbrocksee",
+  "title": "Hallo Jonas",
+  "text": "Dein Kids Abo läuft bis 28.02.2027. Richte einmal deinen Zugang ein, danach gehört die App nur dir. Der Link allein öffnet sie dann nicht mehr.",
+  "hasPassword": false,
+  "hasPasskey": false,
+  "maskedEmail": null,
+  "holder": null
+}

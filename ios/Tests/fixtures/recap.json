@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "year": 2026,
+  "eyebrow": "Deine Saison 2026",
+  "number": "22",
+  "unit": "Tage auf dem Wasser",
+  "lines": [
+    "Damit warst du öfter da als 82 % der Abo-Fahrer.",
+    "Vom 28.03.2026 bis 08.12.2026."
+  ],
+  "emptyText": null,
+  "stats": [
+    {
+      "value": "312",
+      "title": "Starts",
+      "note": "Rekord: 31 am 18.07.",
+      "word": false
+    },
+    {
+      "value": "5",
+      "title": "Wochen am Stück",
+      "note": "deine längste Serie",
+      "word": false
+    },
+    {
+      "value": "Juli",
+      "title": "Stärkster Monat",
+      "note": "7 Besuchstage",
+      "word": true
+    },
+    {
+      "value": "Samstag",
+      "title": "Dein Tag",
+      "note": "9 von 22 Besuchen",
+      "word": true
+    },
+    {
+      "value": "19,4°",
+      "title": "Luft im Schnitt",
+      "note": "zwischen 3 und 31 °C",
+      "word": false
+    },
+    {
+      "value": "17,2°",
+      "title": "Wasser im Schnitt",
+      "note": "gemessen an 20 von 22 Tagen",
+      "word": false
+    }
+  ],
+  "level": {
+    "name": "Stammgast",
+    "nextText": "Noch 8 bis Saisonheld"
+  },
+  "otherYear": 2025,
+  "backYear": null
+}

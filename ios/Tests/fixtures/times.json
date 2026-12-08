@@ -1,0 +1,478 @@
+{
+  "version": 1,
+  "schedules": [
+    {
+      "id": 1,
+      "name": "Lift"
+    },
+    {
+      "id": 4,
+      "name": "Shop"
+    }
+  ],
+  "scheduleId": 1,
+  "scheduleName": "Lift",
+  "emptyText": null,
+  "weekdays": [
+    "Mo",
+    "Di",
+    "Mi",
+    "Do",
+    "Fr",
+    "Sa",
+    "So"
+  ],
+  "month": {
+    "key": "2026-12",
+    "title": "Dezember 2026",
+    "prev": "2026-11",
+    "next": "2027-01",
+    "days": [
+      {
+        "ymd": "2026-11-30",
+        "day": 30,
+        "inMonth": false,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "Mo, 30.11.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-01",
+        "day": 1,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "Di, 01.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-02",
+        "day": 2,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "Mi, 02.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-03",
+        "day": 3,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "Do, 03.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-04",
+        "day": 4,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "Fr, 04.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-05",
+        "day": 5,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "Sa, 05.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-06",
+        "day": 6,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "So, 06.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-07",
+        "day": 7,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": true,
+        "label": "Mo, 07.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-08",
+        "day": 8,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": true,
+        "past": false,
+        "label": "Di, 08.12. (heute): geschlossen"
+      },
+      {
+        "ymd": "2026-12-09",
+        "day": 9,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Mi, 09.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-10",
+        "day": 10,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Do, 10.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-11",
+        "day": 11,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Fr, 11.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-12",
+        "day": 12,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Sa, 12.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-13",
+        "day": 13,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "So, 13.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-14",
+        "day": 14,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Mo, 14.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-15",
+        "day": 15,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Di, 15.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-16",
+        "day": 16,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Mi, 16.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-17",
+        "day": 17,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Do, 17.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-18",
+        "day": 18,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Fr, 18.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-19",
+        "day": 19,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Sa, 19.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-20",
+        "day": 20,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "So, 20.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-21",
+        "day": 21,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Mo, 21.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-22",
+        "day": 22,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Di, 22.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-23",
+        "day": 23,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Mi, 23.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-24",
+        "day": 24,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": true,
+        "today": false,
+        "past": false,
+        "label": "Do, 24.12.: geschlossen, Heiligabend"
+      },
+      {
+        "ymd": "2026-12-25",
+        "day": 25,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Fr, 25.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-26",
+        "day": 26,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Sa, 26.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-27",
+        "day": 27,
+        "inMonth": true,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "So, 27.12.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2026-12-28",
+        "day": 28,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Mo, 28.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-29",
+        "day": 29,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Di, 29.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-30",
+        "day": 30,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Mi, 30.12.: geschlossen"
+      },
+      {
+        "ymd": "2026-12-31",
+        "day": 31,
+        "inMonth": true,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Do, 31.12.: geschlossen"
+      },
+      {
+        "ymd": "2027-01-01",
+        "day": 1,
+        "inMonth": false,
+        "open": false,
+        "hours": null,
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Fr, 01.01.: geschlossen"
+      },
+      {
+        "ymd": "2027-01-02",
+        "day": 2,
+        "inMonth": false,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "Sa, 02.01.: 12–16 Uhr"
+      },
+      {
+        "ymd": "2027-01-03",
+        "day": 3,
+        "inMonth": false,
+        "open": true,
+        "hours": "12–16",
+        "exception": false,
+        "today": false,
+        "past": false,
+        "label": "So, 03.01.: 12–16 Uhr"
+      }
+    ],
+    "listTitle": "Lift · ab heute",
+    "list": [
+      {
+        "ymd": "2026-12-12",
+        "label": "Sa, 12.12.",
+        "note": null,
+        "hoursText": "12–16 Uhr",
+        "open": true,
+        "today": false
+      },
+      {
+        "ymd": "2026-12-13",
+        "label": "So, 13.12.",
+        "note": null,
+        "hoursText": "12–16 Uhr",
+        "open": true,
+        "today": false
+      },
+      {
+        "ymd": "2026-12-19",
+        "label": "Sa, 19.12.",
+        "note": null,
+        "hoursText": "12–16 Uhr",
+        "open": true,
+        "today": false
+      },
+      {
+        "ymd": "2026-12-20",
+        "label": "So, 20.12.",
+        "note": null,
+        "hoursText": "12–16 Uhr",
+        "open": true,
+        "today": false
+      },
+      {
+        "ymd": "2026-12-24",
+        "label": "Do, 24.12.",
+        "note": "Heiligabend",
+        "hoursText": "geschlossen",
+        "open": false,
+        "today": false
+      },
+      {
+        "ymd": "2026-12-26",
+        "label": "Sa, 26.12.",
+        "note": null,
+        "hoursText": "12–16 Uhr",
+        "open": true,
+        "today": false
+      },
+      {
+        "ymd": "2026-12-27",
+        "label": "So, 27.12.",
+        "note": null,
+        "hoursText": "12–16 Uhr",
+        "open": true,
+        "today": false
+      }
+    ],
+    "listEmptyText": null
+  }
+}

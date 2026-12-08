@@ -24,7 +24,7 @@ import {
 import { prisma } from "./prisma";
 import { CHALLENGE_TTL_MS } from "./passkey";
 import type { RelyingParty } from "./passkey-utils";
-import { loadRiderCached, newRiderToken, type RiderView } from "./rider-app";
+import { loadRider, loadRiderCached, newRiderToken, type RiderView } from "./rider-app";
 import { riderHome } from "./rider-base";
 import { familyRelation, loadFamilyMembers, memberName, type FamilyMember, type FamilyPerson, type FamilyRelation } from "./rider-family";
 import { RIDER_COOKIE, RIDER_SESSION_DAYS, signRiderSession, verifyRiderSession } from "./rider-session";
@@ -259,6 +259,45 @@ export async function riderApiSession(
     return { error: NextResponse.json({ error: "Bitte melde dich neu an." }, { status: 401 }) };
   }
   return { profile };
+}
+
+/** Antwort von `riderApiView`: alles, was die Schnittstellen der nativen App zu einer Person brauchen. */
+export interface RiderApiView {
+  profile: RiderAuthProfile;
+  relation: "self" | "manage" | "view";
+  /** Die angemeldete Person (bei "self" dieselbe wie `profile`). */
+  viewer: FamilyPerson & { token: string };
+  rider: RiderView;
+}
+
+/**
+ * Für die lesenden Schnittstellen der nativen App (`/api/rider/<token>/native/…`):
+ * wie `requireRider`, aber mit Fehlerantwort statt Umleitung. Ohne Sitzung
+ * sagt `access` der App, wohin es geht (einrichten, anmelden oder „gehört
+ * schon zu einem Konto“). Der Fahrer wird erst nach der Prüfung geladen.
+ */
+export async function riderApiView(token: string): Promise<RiderApiView | { error: NextResponse }> {
+  const profile = await findRiderAuthProfile(token);
+  if (!profile) return { error: NextResponse.json({ error: "Nicht gefunden" }, { status: 404 }) };
+  const relation = await riderRelation(profile);
+  if (!relation) {
+    const access: RiderAccess = hasCredential(profile) ? "login" : (await riderHolder(profile)) ? "held" : "setup";
+    return { error: NextResponse.json({ error: "Bitte melde dich neu an.", access }, { status: 401 }) };
+  }
+  const viewer = relation === "self" ? profile : await sessionRider();
+  if (!viewer) return { error: NextResponse.json({ error: "Bitte melde dich neu an.", access: "login" }, { status: 401 }) };
+  const rider = await loadRider(token);
+  if (!rider) return { error: NextResponse.json({ error: "Nicht gefunden" }, { status: 404 }) };
+  return { profile, relation, viewer, rider };
+}
+
+/** Familie der angemeldeten Person für die native App (wie `riderFamilyView`, ohne zweite Prüfung). */
+export async function riderApiFamily(view: Pick<RiderApiView, "viewer">): Promise<{ members: FamilyMember[]; childOfFamily: boolean }> {
+  const { viewer } = view;
+  return {
+    members: viewer.familyId != null && viewer.familyAdult ? await loadFamilyMembers(viewer.familyId, viewer.accountId) : [],
+    childOfFamily: viewer.familyId != null && !viewer.familyAdult,
+  };
 }
 
 /**

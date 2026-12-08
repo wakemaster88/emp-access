@@ -4,6 +4,46 @@ Kurzbeschreibungen der Funktionen, die weder im Haupt-README noch in
 `hub/README.md` stehen. Die Hub-Assistent-Funktionen (Wächter,
 Früherkennung, Belegung, Energie, Mäher) beschreibt `hub/README.md`.
 
+## Native iOS-App der Kunden-App, Teil 1: Schnittstelle (08.12.2026)
+
+Aaron: „bau die kundenapp 100% nativ in swift für ios nach“. Die App liegt
+im Ordner `ios/` dieses Repos (Aarons Wahl), gebaut wird sie über GitHub
+Actions auf einem macOS-Runner. Die Web-App (`/app`, `/beach`) bleibt, wie sie
+ist.
+
+- Die Web-App rendert ihre Seiten auf dem Server, eine Daten-Schnittstelle gab
+  es nur für Änderungen. Die native App liest dieselben Daten als JSON:
+  `GET /api/rider/<token>/native/home` (Start, Awards, Gutscheine, Skills),
+  `…/challenges`, `…/profile`, `…/recap?jahr=`, `…/times?monat=&bereich=`.
+  Alle verlangen die Sitzung wie die Seiten (`riderApiView` in
+  `src/lib/rider-auth.ts`: selbst, Kind der Familie oder Partner); ohne Sitzung
+  401 mit `access` (einrichten, anmelden, gehört schon zu einem Konto).
+- Die Texte rechnet der Server aus (`src/lib/rider-native.ts`, reine Funktionen
+  ohne Datenbank): Reststand, Fristen, Öffnungssatz, Gutschein-Zustand. Die App
+  stellt nur dar, beide Apps zeigen so dieselben Sätze. **Felder nur ergänzen,
+  nie umbenennen oder entfernen**: ältere App-Versionen auf den Handys lesen
+  dieselbe Antwort. `version` (`NATIVE_API_VERSION`) steht in jeder Antwort.
+- Vertrag mit den Swift-Modellen: `src/lib/rider-native.test.ts` vergleicht die
+  Antworten mit `ios/Tests/fixtures/*.json`; der iOS-Build liest dieselben
+  Dateien mit den Swift-Modellen ein. Nach einer gewollten Änderung
+  `UPDATE_NATIVE_FIXTURES=1 npm test` und die Swift-Modelle anpassen.
+- Anmeldung wie im Browser, mit demselben Sitzungs-Cookie (`rider_session`): Die
+  App liest es aus der Antwort, legt es im Schlüsselbund ab und schickt es bei
+  jeder Anfrage mit. Neu sind nur JSON-Zwillinge: `GET
+  /api/rider/<token>/native/access` (hinein, anmelden oder einrichten, mit
+  denselben Texten wie die Seiten) und `POST /api/rider/native/mail` (Link aus
+  der Anmelde-Mail einlösen: Auswahl „Wer bist du?“/Abos oder fertig, mit
+  Sitzung). `POST /api/rider/onboarding` und die Passkey-Anmeldung liefern
+  zusätzlich `token`. Ändern, abstimmen, hochladen: die bestehenden Endpunkte
+  unter `/api/rider/<token>/…`.
+- `/.well-known/apple-app-site-association` (`src/lib/ios-app-links.ts`)
+  verknüpft die Domain mit der App: Der Link aus der Anmelde-Mail öffnet die
+  App, Passkeys der Domain gelten in der App. Die Datei gibt es erst, wenn in
+  Vercel `IOS_APP_IDS` steht (`<Team-ID>.<Bundle-ID>`, kein Geheimnis). Dafür
+  braucht es Aarons Apple-Entwicklerkonto.
+- Noch nicht: Push über APNs (braucht einen Apple-Schlüssel und einen zweiten
+  Versandweg neben Web-Push).
+
 ## Übernachtung mit Mietverträgen (02.12.2026)
 
 Aaron: „Modul Übernachtung, wo man Zimmer anlegen kann und dann
