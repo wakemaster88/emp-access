@@ -1,0 +1,69 @@
+# Ride Pass für iOS
+
+Die Kunden-App (Ride Pass und Beach Pass) als native iOS-App in Swift und
+SwiftUI. Sie zeigt dieselben Daten und folgt denselben Regeln wie die Web-App
+unter `/app`: Der Server rechnet, die App stellt dar.
+
+## Öffnen und starten
+
+1. `ios/RidePass.xcodeproj` in Xcode öffnen (Xcode 16 oder neuer).
+2. Oben ein iPhone im Simulator wählen und auf ▶ drücken.
+3. Für ein echtes iPhone: Ziel „RidePass“ › „Signing & Capabilities“ › dein
+   Team wählen. Mit der kostenlosen Apple-ID läuft die App 7 Tage auf dem Gerät.
+
+Die App spricht mit `https://www.emp-access.de` (`App/AppConfig.swift`). Es gibt
+keine Geheimnisse im Projekt: Die Anmeldung liegt im Schlüsselbund des Geräts.
+
+## Anmelden
+
+- E-Mail-Adresse eingeben, Link kommt per Mail. Solange die App keine
+  „Associated Domains“ hat (siehe unten), öffnet der Link Safari. Dann in der
+  App „Ich habe schon einen Link“ wählen und den Link aus der Mail einfügen.
+- Mit bekanntem persönlichen Link (`/app/<token>`) und Passwort.
+- Passkey: erst mit „Associated Domains“.
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `RidePass/App` | Einstieg, Zustand der App (`AppModel`), Links, feste Werte |
+| `RidePass/API` | Server-Anbindung, Sitzung im Schlüsselbund, Passkey |
+| `RidePass/Models` | Antworten der Schnittstelle (nur Foundation) |
+| `RidePass/Theme`, `Components` | Farben, Schrift, Bausteine, Abzeichen |
+| `RidePass/Features` | Anmelden, Start, Awards, Challenges, Gutscheine, Profil, Öffnungszeiten, Rückblick, Abos |
+| `Tests/fixtures` | Beispiel-Antworten der Schnittstelle (schreibt der Server-Test) |
+| `Tests/DecodeFixtures` | prüft im Build, dass die Modelle diese Antworten lesen |
+
+Xcode nimmt neue Dateien im Ordner `RidePass/` von selbst ins Projekt auf
+(synchronisierter Ordner), die Projektdatei muss dafür nicht angefasst werden.
+
+## Schnittstelle
+
+Die App liest über `/api/rider/<token>/native/…` (`src/lib/rider-native.ts`,
+Beschreibung in `docs/projektwissen/funktionen.md`) und ändert über dieselben
+Endpunkte wie die Web-App. Die Sitzung ist dasselbe Cookie `rider_session`.
+
+Der Vertrag steht in `Tests/fixtures`: `npm test` vergleicht die Ausgabe des
+Servers mit diesen Dateien (`UPDATE_NATIVE_FIXTURES=1 npm test` schreibt sie
+neu), der Workflow `ios.yml` liest sie mit den Swift-Modellen ein. Felder
+kommen nur dazu; was die App schon liest, bleibt.
+
+## Noch offen: braucht das Apple-Entwicklerkonto
+
+Diese Punkte brauchen ein bezahltes Apple-Entwicklerkonto (Team-ID) und die
+endgültige Bundle-ID (jetzt Platzhalter `com.tuttenbrocksee.ridepass`):
+
+1. **Mail-Link öffnet die App, Passkey-Anmeldung** („Associated Domains“):
+   - In Vercel `IOS_APP_IDS` auf `<Team-ID>.<Bundle-ID>` setzen. Dann liefert
+     der Server `/.well-known/apple-app-site-association`.
+   - In Xcode unter „Signing & Capabilities“ die Fähigkeit „Associated
+     Domains“ mit `applinks:www.emp-access.de` und
+     `webcredentials:www.emp-access.de` ergänzen.
+   - `AppConfig.associatedDomainsEnabled` auf `true` stellen.
+2. **Push-Mitteilungen** (APNs): Schlüssel aus dem Entwicklerkonto, Versand im
+   Server ergänzen. Die Web-App nutzt Web Push, das gibt es nativ nicht.
+3. **TestFlight und App Store**: App-Eintrag in App Store Connect, Symbol und
+   Bildschirmfotos.
+
+Noch nicht nativ: Passkey im Profil einrichten und der Beitritt über einen
+Familien-Einladungslink (beides geht weiter in der Web-App).

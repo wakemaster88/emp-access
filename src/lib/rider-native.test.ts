@@ -345,6 +345,21 @@ test("nativeProfile: eigenes Profil, Kind und Partner", () => {
   assert.equal(own.canEditNickname, true);
   assert.deepEqual(own.security, { hasPassword: true, passkeys: 1 });
   assert.equal(own.family?.members.length, 2);
+  // Jonas kommt aus Maras Kundenkonto: gehört dazu, weder entfernen noch verlassen.
+  assert.deepEqual(own.family?.members.map((m) => [m.detail, m.removable]), [["Du", false], ["Aus deinem Kundenkonto, von dir verwaltet", false]]);
+  assert.equal(own.family?.canLeave, false);
+  assert.equal(own.family?.leaveNote, null);
+  const mixed = nativeProfile({
+    token: MEMBERS[0].token, rider: RIDER, relation: "self", person, auth, childOfFamily: false, now: NOW,
+    members: [
+      ...MEMBERS,
+      { profileId: 14, token: "token-timo-0123456789ab", name: "Timo", adult: true, hasLogin: true, customerId: 9 },
+      { profileId: 15, token: "token-lea-0123456789abc", name: "Lea", adult: false, hasLogin: false, customerId: null },
+    ],
+  });
+  assert.deepEqual(mixed.family?.members.slice(2).map((m) => [m.detail, m.removable]), [["Partner, eigener Zugang", false], ["Kind, ohne eigenen Zugang", true]]);
+  assert.equal(mixed.family?.canLeave, true);
+  assert.equal(mixed.family?.leaveNote, "Jonas kommt aus deinem Kundenkonto mit und bleibt bei dir.");
   assert.equal(own.abo?.pillText, "aktiv");
   matchesFixture("profile", own);
 
