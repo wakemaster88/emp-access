@@ -797,7 +797,7 @@ export function assistantHealth(): {
     const speed = LLM.lastReplyMs != null ? ` · Antwort ${(LLM.lastReplyMs / 1000).toFixed(1)} s` : "";
     const voice = VOICE.ready ? " · Sprache an" : VOICE.installing ? " · Sprache wird eingerichtet" : "";
     const eyes = VISION.ready
-      ? ` · Bilder an${SENTINEL.enabled ? ` (Wächter ${SENTINEL.inspections}/${SENTINEL.alerts})` : ""}`
+      ? ` · Bilder an${SENTINEL.enabled ? ` (Wächter ${SENTINEL.inspections}/${SENTINEL.alerts})` : ""}${VISION.switching ? " · neues Bildmodell wird geladen" : ""}`
       : VISION.installing
         ? " · Bildmodell wird geladen"
         : "";
