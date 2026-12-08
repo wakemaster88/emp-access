@@ -87,6 +87,12 @@ abgeschnitten wird.
   Die App geht bis zur Stufe `AppFont.largestTextSize` mit (rund das
   Doppelte). Feste Größen bleiben nur in den Abzeichen und im Raster des
   Kalenders; dort steht dieselbe Angabe größer in der Liste darunter.
+- **Sehr große Schrift**: Zeilen mit Haupttext links und Angabe rechts baut
+  man mit `SplitRow` (`Components/Basics.swift`). Ab den
+  Bedienungshilfen-Größen stehen beide untereinander, sonst bricht ein langes
+  Wort mitten im Wort um. Die Seitenbilder in Pull Requests zeigen jede
+  wichtige Seite auch mit großer und sehr großer Schrift (`70-gross-…`,
+  `80-sehr-gross-…`).
 - **Tippflächen**: mindestens 44 Punkt hoch, auch wenn eine Taste oder ein
   Chip kleiner aussieht (`.frame(minHeight: 44).contentShape(Rectangle())`).
 - **Code zeigen**: `.keepAwake(bright: true)` hält den Bildschirm wach und
