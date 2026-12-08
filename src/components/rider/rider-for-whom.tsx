@@ -72,7 +72,7 @@ function ForWhomCard({ token, abo, persons }: { token: string; abo: ForWhomAbo; 
     <form className="rd-card" style={{ gap: 10 }} onSubmit={submit}>
       <div className="rd-label">Neues Abo</div>
       <div className="rd-between">
-        <b style={{ fontSize: 15 }}>{abo.aboName}</b>
+        <b style={{ fontSize: "0.9375rem" }}>{abo.aboName}</b>
         <span className="rd-muted">{abo.runtime}</span>
       </div>
       <fieldset style={{ border: 0, margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>

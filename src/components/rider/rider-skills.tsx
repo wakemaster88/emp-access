@@ -98,7 +98,7 @@ export function RiderSkills({ token, initial }: { token: string; initial: RiderS
             ) : (
               s.blockText && <span className="rd-soft">{s.blockText}</span>
             )}
-            <span className="rd-muted" style={{ fontSize: 12 }}>
+            <span className="rd-muted" style={{ fontSize: "0.75rem" }}>
               {s.source} · gültig {voucherValidity(s.expiresAt)}
             </span>
           </div>

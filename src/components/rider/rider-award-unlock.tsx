@@ -193,8 +193,8 @@ export function RiderAwardUnlock({
         <div className="rd-ul-actions">
           {!last ? (
             <>
-              <button type="button" className="rd-ul-pri" ref={setPrimary} onClick={() => setIndex((i) => i + 1)}>Weiter</button>
-              <button type="button" onClick={close}>Überspringen</button>
+              <button type="button" className="rd-ul-pri" ref={setPrimary} onClick={() => setIndex((i) => i + 1)}><span>Weiter</span></button>
+              <button type="button" onClick={close}><span>Überspringen</span></button>
             </>
           ) : (
             <>
@@ -204,9 +204,9 @@ export function RiderAwardUnlock({
                 ref={setPrimary}
                 onClick={close}
               >
-                {u.voucherId != null ? "Gutschein zeigen" : "Zu den Awards"}
+                <span>{u.voucherId != null ? "Gutschein zeigen" : "Zu den Awards"}</span>
               </Link>
-              <button type="button" onClick={close}>Schließen</button>
+              <button type="button" onClick={close}><span>Schließen</span></button>
             </>
           )}
         </div>

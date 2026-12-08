@@ -7,6 +7,7 @@ import { requireRider, riderFamilyView } from "@/lib/rider-auth";
 import { RiderNav } from "@/components/rider/rider-nav";
 import { RiderInstallHint } from "@/components/rider/rider-install-hint";
 import { RiderSync } from "@/components/rider/rider-sync";
+import { RiderVoucherKeep } from "@/components/rider/rider-voucher-keep";
 import { RiderIntro } from "@/components/rider/rider-intro";
 import { RiderViewing } from "@/components/rider/rider-switch";
 import { AwardBadgeDefs } from "@/components/rider/award-badge";
@@ -64,6 +65,8 @@ export default async function RiderAppLayout({
       <RiderNav base={base} />
       <RiderInstallHint name={PASS_NAME[rider.pass]} />
       <RiderSync renderedAt={renderedAt} />
+      {/* Offene Gutscheine vorab lokal speichern: der Code ist an der Kasse auch ohne Netz da. */}
+      <RiderVoucherKeep urls={rider.vouchers.filter((v) => v.state === "open").slice(0, 12).map((v) => `${base}/gutscheine/${v.id}`)} />
       <RiderAwardUnlock
         token={token}
         base={base}

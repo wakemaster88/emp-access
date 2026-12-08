@@ -13,6 +13,8 @@ type RuleFields = Pick<RiderChallenge, "kind" | "metric" | "condition" | "topCou
 type StandFields = Pick<RiderChallenge, "kind" | "metric" | "threshold" | "value" | "rank" | "participants"> & {
   voting: { myEntry: unknown; myVoted: boolean } | null;
 };
+type RankingFields = Pick<RiderChallenge, "metric" | "value" | "rank" | "participants">;
+type GapFields = Pick<RiderChallenge, "kind" | "metric" | "phase" | "topCount" | "gap" | "rank" | "participants">;
 
 /** Kurzes Datum für die Marke oben rechts: „6.12.“ */
 function shortDay(d: Date): string {
@@ -66,4 +68,32 @@ export function challengeStandText(c: StandFields): string {
     case "POLL":
       return c.voting?.myVoted ? "Du hast abgestimmt" : "Stimm ab";
   }
+}
+
+/**
+ * Zeile über der Rangliste: „Du bist auf Platz 9 von 12 · 7 Starts“. In der
+ * Familienansicht steht der Name der angezeigten Person statt „Du“.
+ */
+export function challengeRankingText(c: RankingFields, shownName: string | null = null): string {
+  const who = shownName ? `${shownName} ist` : "Du bist";
+  if (c.rank == null) return `${who} noch nicht dabei`;
+  return `${who} auf Platz ${c.rank} von ${c.participants} · ${c.value} ${metricLabelFor(c.metric, c.value)}`;
+}
+
+/**
+ * Zweite Zeile zur Rangliste: der Abstand nach vorn, solange die Challenge
+ * läuft („Noch 13 Starts bis zum Gewinnplatz“). Ohne Abstand steht dort, wie
+ * viele dabei sind, wenn die Person selbst noch nicht in der Liste steht.
+ */
+export function challengeGapText(c: GapFields, shownName: string | null = null): string | null {
+  if (c.kind !== "TOP_X") return null;
+  const one = (c.topCount ?? 1) <= 1;
+  // „Erster Tag der Saison“ lässt sich nicht als Anzahl sagen.
+  if (c.phase === "running" && c.gap != null && c.metric !== "OPENING_DAY") {
+    if (c.gap > 0) return `Noch ${c.gap} ${metricLabelFor(c.metric, c.gap)} bis ${one ? "Platz 1" : "zum Gewinnplatz"}`;
+    const who = shownName ? `${shownName} liegt` : "Du liegst";
+    return one ? `${who} vorn` : `${who} auf einem Gewinnplatz`;
+  }
+  if (c.rank == null && c.participants > 0) return c.participants === 1 ? "1 Fahrer dabei" : `${c.participants} Fahrer dabei`;
+  return null;
 }

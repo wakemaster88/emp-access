@@ -39,7 +39,7 @@ export function RiderBirthdayAnnounce({ token, on }: { token: string; on: boolea
 
   return (
     <div className="rd-between" style={{ gap: 12, marginTop: 6 }}>
-      <span className="rd-muted" style={{ fontSize: 13 }}>
+      <span className="rd-muted" style={{ fontSize: "0.8125rem" }}>
         {value
           ? "Beim ersten Scan am Lift gratulieren wir dir per Durchsage."
           : "Keine Durchsage am Lift."}

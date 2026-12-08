@@ -74,7 +74,7 @@ export default async function RiderAwardDetail({ params }: { params: Promise<{ t
           <div className="rd-aw-bar rd-aw-bar-thick" role="img" aria-label={`${fmt(a.value)} von ${fmt(a.threshold)} ${awardUnit(a.metric, a.threshold)}`}>
             <i style={{ width: `${Math.min(100, (a.value / a.threshold) * 100)}%` }} />
           </div>
-          <div className="rd-muted" style={{ fontSize: 12.5 }}>
+          <div className="rd-muted" style={{ fontSize: "0.78125rem" }}>
             {awardRemainingText(a)}
             {a.metric === "VISIT_DAYS" ? (rider.pass === "BEACH" ? " Jeder Tag mit Eintritt am Strandbad zählt." : " Jeder Tag mit mindestens einem Start zählt.") : ""}
             {a.metric === "EARLY_DAYS" ? " Es zählt die erste Stunde nach dem ersten Start des Tages." : ""}
@@ -101,7 +101,7 @@ export default async function RiderAwardDetail({ params }: { params: Promise<{ t
           <div className="rd-grow">
             <span className="rd-label">{a.unlocked ? "Dein Gutschein" : "Dafür gibt es"}</span>
             <div className="rd-aw-rw">{a.voucherLabel}</div>
-            <div className="rd-muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+            <div className="rd-muted" style={{ fontSize: "0.78125rem", marginTop: 4 }}>
               {!a.unlocked && "Landet beim Freischalten automatisch unter „Gutscheine“."}
               {a.unlocked && v?.state === "open" && `Wartet unter „Gutscheine“ auf dich, ${validityText(v.expiresAt)}.`}
               {a.unlocked && v?.state === "redeemed" && `Eingelöst am ${fmtDay(v.redeemedAt)}.`}
@@ -122,7 +122,7 @@ export default async function RiderAwardDetail({ params }: { params: Promise<{ t
         <div className="rd-card rd-skill">
           <span className="rd-label">Dein Skill</span>
           <div className="rd-aw-rw">{a.skillLabel}</div>
-          <div className="rd-muted" style={{ fontSize: 12.5 }}>
+          <div className="rd-muted" style={{ fontSize: "0.78125rem" }}>
             {a.unlocked
               ? "Du schaltest selbst: Die Taste findest du auf der Startseite und unter „Gutscheine“."
               : "Mit dem Award darfst du das Gerät selbst schalten, vor Ort und während der Öffnungszeit."}

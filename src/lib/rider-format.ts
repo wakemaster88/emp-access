@@ -17,6 +17,32 @@ export function validityText(expiresAt: Date | null, now: Date = new Date()): st
   return `noch ${days} Tage`;
 }
 
+/** Ab so vielen Tagen vor dem Ablauf gilt ein Gutschein als „läuft bald ab“ und wird hervorgehoben. */
+export const VOUCHER_SOON_DAYS = 14;
+
+export function voucherExpiresSoon(expiresAt: Date | null, now: Date = new Date()): boolean {
+  return expiresAt != null && daysUntil(expiresAt, now) <= VOUCHER_SOON_DAYS;
+}
+
+/** Offene Gutscheine: wer zuerst abläuft, steht vorn; ohne Ablauf am Ende (sonst bleibt die Reihenfolge). */
+export function compareVoucherExpiry(a: { expiresAt: Date | null }, b: { expiresAt: Date | null }): number {
+  return (a.expiresAt?.getTime() ?? Infinity) - (b.expiresAt?.getTime() ?? Infinity) || 0;
+}
+
+/**
+ * Hinweis für die Startseite, wenn offene Gutscheine bald ablaufen:
+ * „1 Gutschein läuft in 3 Tagen ab“, sonst null.
+ */
+export function vouchersSoonText(open: { expiresAt: Date | null }[], now: Date = new Date()): string | null {
+  const soon = open.filter((v) => voucherExpiresSoon(v.expiresAt, now)).sort(compareVoucherExpiry);
+  if (soon.length === 0) return null;
+  const days = daysUntil(soon[0].expiresAt as Date, now);
+  const when = days <= 1 ? "heute" : `in ${days} Tagen`;
+  return soon.length === 1
+    ? `1 Gutschein läuft ${when} ab`
+    : `${soon.length} Gutscheine laufen bald ab, der erste ${when}`;
+}
+
 /** Gültigkeit eines Gutscheins kurz: bald ablaufend als Countdown, sonst das Datum. */
 export function voucherValidity(expiresAt: Date | null, now: Date = new Date()): string {
   if (!expiresAt) return "ohne Ablauf";

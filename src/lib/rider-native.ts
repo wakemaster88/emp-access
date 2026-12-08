@@ -21,7 +21,7 @@ import { berlinYmd } from "./berlin-day";
 import { BEACH_LABEL } from "./beach-occupancy-labels";
 import type { BeachOccupancy } from "./beach-occupancy";
 import {
-  GAMI_TIERS, RENEWAL_HINT_DAYS, metricLabelFor, TIER_LABEL, formatDegrees, formatEuro, tempStatNote, ymdToDbDate,
+  GAMI_TIERS, RENEWAL_HINT_DAYS, aheadOfText, metricLabelFor, TIER_LABEL, formatDegrees, formatEuro, tempStatNote, ymdToDbDate,
   type GamiMetric, type GamiPeriod, type GamiTier, type MilestoneProgress,
 } from "./gamification";
 import { holidayDayLabel } from "./holidays";
@@ -29,13 +29,13 @@ import { VOTE_ACTIVE_HOURS, type MusicVoteView } from "./music-vote-rules";
 import type { AwardBadgeData, RiderAward, RiderRecap, RiderUnlock, RiderView, RiderVoucher } from "./rider-app";
 import type { RiderBirthdayView } from "./rider-birthday";
 import { calendarDayLabel, type CalendarMonth } from "./rider-calendar";
-import { challengeRuleText, challengeStandText, challengeTimeText } from "./rider-challenge-text";
+import { challengeGapText, challengeRankingText, challengeRuleText, challengeStandText, challengeTimeText } from "./rider-challenge-text";
 import type { RiderChallenge, RiderOfferView } from "./rider-challenges";
 import type { FamilyMember } from "./rider-family";
-import { daysUntil, fmtDay, validityText, voucherValidity } from "./rider-format";
+import { daysUntil, fmtDay, validityText, voucherExpiresSoon, voucherValidity, vouchersSoonText } from "./rider-format";
 import type { RiderHolidayView } from "./rider-holiday";
 import type { KontoRiders } from "./rider-konto";
-import { OCCUPANCY_LABEL, type OccupancyLevel } from "./rider-occupancy-labels";
+import { occupancyCardText, type OccupancyLevel } from "./rider-occupancy-labels";
 import type { RiderOccupancy } from "./rider-occupancy";
 import type { RiderOpening } from "./rider-opening";
 import { PASS_NAME, PASS_WORD, type PassKind } from "./rider-pass";
@@ -267,6 +267,10 @@ export interface NativeVoucher {
   stateLabel: string;
   /** „noch 12 Tage“, „bis 01.03.2027“ oder „ohne Ablauf“ (nach „Gültig“). */
   validity: string;
+  /** Offen und läuft in höchstens 14 Tagen ab: Ticket hervorheben. */
+  expiresSoon: boolean;
+  /** Ganze Zeile fürs Ticket: „Gültig bis 01.03.2027“ oder „Läuft bald ab: noch 3 Tage“. */
+  validityLine: string;
   /** Neben der Marke auf der Gutschein-Seite. */
   stateText: string;
   /** Eingelöste und abgelaufene: „eingelöst am 01.12.2026“. */
@@ -277,6 +281,7 @@ export interface NativeVoucher {
 export function nativeVoucher(v: RiderVoucher, now: Date): NativeVoucher | null {
   if (v.state === "disabled") return null;
   const { head, detail } = voucherHeadline(v.label, v.award?.voucherShort);
+  const soon = v.state === "open" && voucherExpiresSoon(v.expiresAt, now);
   return {
     id: v.id,
     code: v.code,
@@ -287,6 +292,8 @@ export function nativeVoucher(v: RiderVoucher, now: Date): NativeVoucher | null 
     state: v.state,
     stateLabel: v.state === "open" ? "offen" : v.state === "redeemed" ? "eingelöst" : "abgelaufen",
     validity: voucherValidity(v.expiresAt, now),
+    expiresSoon: soon,
+    validityLine: `${soon ? "Läuft bald ab:" : "Gültig"} ${voucherValidity(v.expiresAt, now)}`,
     stateText:
       v.state === "redeemed" ? `am ${fmtDay(v.redeemedAt)}` : v.expiresAt ? `gültig bis ${fmtDay(v.expiresAt)}` : "ohne Ablauf",
     pastText:
@@ -315,7 +322,15 @@ export interface NativeChallenge {
   /** Aufgabe: Balken und Stand. */
   task: { percent: number; text: string; sideText: string | null } | null;
   /** Top X: eigener Platz und die Rangliste. */
-  ranking: { text: string; participantsText: string; rows: Array<{ rank: number; name: string; value: number; me: boolean }> } | null;
+  ranking: {
+    /** „Du bist auf Platz 9 von 12 · 7 Starts“. */
+    text: string;
+    /** Abstand nach vorn („Noch 13 Starts bis zum Gewinnplatz“) oder die Teilnehmerzahl; null, wenn nichts zu sagen ist. */
+    gapText: string | null;
+    participantsText: string;
+    /** `apart`: die eigene Zeile hängt hinten an, davor liegen weitere Plätze. */
+    rows: Array<{ rank: number; name: string; value: number; me: boolean; apart: boolean }>;
+  } | null;
   /** Foto-Challenge und Abstimmung. */
   voting: NativeVoting | null;
 }
@@ -380,11 +395,10 @@ export function nativeChallenge(c: RiderChallenge, viewer: ChallengeViewer, now:
       : null,
     ranking: c.kind === "TOP_X" && started
       ? {
-          text: name
-            ? c.rank != null ? `${name} ist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : `${name} ist noch nicht dabei`
-            : c.rank != null ? `Du bist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : "Du bist noch nicht dabei",
+          text: challengeRankingText(c, name),
+          gapText: challengeGapText(c, name),
           participantsText: `${c.participants} Fahrer dabei`,
-          rows: c.top.map((t) => ({ rank: t.rank, name: t.me && name ? name : t.name, value: t.value, me: t.me })),
+          rows: c.top.map((t) => ({ rank: t.rank, name: t.me && name ? name : t.name, value: t.value, me: t.me, apart: t.apart === true })),
         }
       : null,
     voting: (c.kind === "PHOTO" || c.kind === "POLL") && c.voting && started
@@ -662,7 +676,7 @@ export interface NativeOccupancy {
   title: string;
   /** „Stand 15:02 Uhr“. */
   standText: string;
-  /** „Freie Bahn“, „Viel los“ oder „Geschlossen“. */
+  /** „Freie Bahn“, „Viel los“, „Geschlossen“ oder „Für heute geschlossen“. */
   label: string;
   level: OccupancyLevel | "closed";
   percent: number;
@@ -809,6 +823,8 @@ export interface NativeHome {
   /** Die laufende Challenge für die Startseite. */
   challenge: NativeChallenge | null;
   vouchers: NativeVoucher[];
+  /** „1 Gutschein läuft in 3 Tagen ab“; null, wenn keiner bald abläuft. */
+  vouchersSoonText: string | null;
   /** Ohne offenen Gutschein: was als Nächstes winkt. */
   nextVoucherText: string;
   /** Awards mit Gutschein, denen am wenigsten fehlt (Seite „Gutscheine“). */
@@ -871,7 +887,6 @@ export function nativeHome(input: NativeHomeInput): NativeHome {
 
   // Lift zu und niemand gefahren: „Geschlossen“ statt „Gerade ruhig“ und leerem Balken.
   const occ = beachPass ? null : input.occupancy;
-  const closedQuiet = input.opening != null && !input.opening.open && occ?.riders === 0;
 
   return {
     version: NATIVE_API_VERSION,
@@ -928,15 +943,7 @@ export function nativeHome(input: NativeHomeInput): NativeHome {
       ? {
           title: "Auslastung jetzt",
           standText: `Stand ${clock(occ.at)} Uhr`,
-          label: closedQuiet ? "Geschlossen" : OCCUPANCY_LABEL[occ.level],
-          level: closedQuiet ? "closed" : occ.level,
-          percent: closedQuiet ? 0 : occ.percent,
-          sideText: closedQuiet ? null : occ.riders === 1 ? "1 Fahrer" : `${occ.riders} Fahrer`,
-          note: closedQuiet
-            ? null
-            : occ.riders === 0
-              ? "In der letzten Stunde ist niemand am Lift gestartet."
-              : `${occ.starts === 1 ? "1 Start" : `${occ.starts} Starts`} am Lift in der letzten Stunde.`,
+          ...occupancyCardText(occ, input.opening),
         }
       : null,
     opening: occ && input.opening ? { open: input.opening.open, text: openingText(input.opening), scheduleName: null } : null,
@@ -970,6 +977,7 @@ export function nativeHome(input: NativeHomeInput): NativeHome {
     })),
     challenge: challenge ? nativeChallenge(challenge, viewer, now) : null,
     vouchers: rider.vouchers.map((v) => nativeVoucher(v, now)).filter((v): v is NativeVoucher => v != null),
+    vouchersSoonText: vouchersSoonText(open, now),
     nextVoucherText:
       open.length > 0
         ? ""
@@ -1194,9 +1202,8 @@ export function nativeRecap(input: { rider: RiderView; data: RiderRecap; otherDa
   const other = year === rider.year ? rider.year - 1 : rider.year;
   const level = year === rider.year ? rider.level : null;
   const lines: string[] = [];
-  if (data.aheadOf != null && data.aheadOf >= 50) {
-    lines.push(`Damit warst du öfter da als ${data.aheadOf} % der ${beach ? "Beach-Abo-Kunden" : "Abo-Fahrer"}.`);
-  }
+  const ahead = aheadOfText(data.aheadOf, beach ? "Beach-Abo-Kunden" : "Abo-Fahrer");
+  if (ahead) lines.push(ahead);
   if (recap.firstDay && recap.lastDay && recap.firstDay !== recap.lastDay) {
     lines.push(`Vom ${fmtDay(ymdToDbDate(recap.firstDay))} bis ${fmtDay(ymdToDbDate(recap.lastDay))}.`);
   }
@@ -1228,14 +1235,8 @@ export function nativeRecap(input: { rider: RiderView; data: RiderRecap; otherDa
       stats.push({ value: recap.bestWeekday.name, title: "Dein Tag", note: `${recap.bestWeekday.visitDays} von ${recap.visitDays} Besuchen`, word: true });
     }
     if (data.air) stats.push({ value: degrees(data.air.avg), title: "Luft im Schnitt", note: tempStatNote(data.air, recap.visitDays), word: false });
-    if (data.water || data.waterSensor) {
-      stats.push({
-        value: data.water ? degrees(data.water.avg) : "–",
-        title: "Wasser im Schnitt",
-        note: data.water ? tempStatNote(data.water, recap.visitDays) : "an deinen Tagen noch nicht gemessen",
-        word: false,
-      });
-    }
+    // Ohne Messwert an den eigenen Tagen keine Kachel: ein Strich sähe wie ein Fehler aus.
+    if (data.water) stats.push({ value: degrees(data.water.avg), title: "Wasser im Schnitt", note: tempStatNote(data.water, recap.visitDays), word: false });
   }
   return {
     version: NATIVE_API_VERSION,
@@ -1288,6 +1289,8 @@ export interface NativeTimes {
       label: string;
     }>;
     listTitle: string;
+    /** „Heute geschlossen. Nächster Tag: Mi, 09.12., 13–17 Uhr.“; null, wenn heute offen ist oder in der Liste steht. */
+    todayText: string | null;
     list: Array<{ ymd: string; label: string; note: string | null; hoursText: string; open: boolean; today: boolean }>;
     listEmptyText: string | null;
   } | null;
@@ -1326,6 +1329,7 @@ export function nativeTimes(input: {
             label: `${calendarDayLabel(d.ymd)}${d.today ? " (heute)" : ""}: ${d.open ? `${d.hours} Uhr` : "geschlossen"}${d.note ? `, ${d.note}` : ""}`,
           })),
           listTitle: `${schedule.name} · ${month.key === thisMonth ? "ab heute" : month.title}`,
+          todayText: month.todayText,
           list: month.list.map((d) => ({
             ymd: d.ymd,
             label: d.today ? "Heute" : calendarDayLabel(d.ymd),

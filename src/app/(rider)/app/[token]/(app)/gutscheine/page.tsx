@@ -6,7 +6,7 @@ import { CheckIcon, GiftIcon, LockIcon, TierTag } from "@/components/rider/award
 import { awardCountable, awardRemainingText, voucherHeadline } from "@/lib/awards";
 import { type RiderVoucher } from "@/lib/rider-app";
 import { requireRider } from "@/lib/rider-auth";
-import { fmtDay, voucherValidity } from "@/lib/rider-format";
+import { fmtDay, voucherExpiresSoon, voucherValidity } from "@/lib/rider-format";
 import { RiderSkills } from "@/components/rider/rider-skills";
 import { loadRiderSkills } from "@/lib/rider-skills";
 
@@ -23,7 +23,7 @@ const QR_ICON = (
 function Ticket({ v, href }: { v: RiderVoucher; href: string }) {
   const { head, detail } = voucherHeadline(v.label, v.award?.voucherShort);
   return (
-    <Link href={href} className="rd-aw-vt">
+    <Link href={href} className={`rd-aw-vt${voucherExpiresSoon(v.expiresAt) ? " rd-aw-vt-soon" : ""}`}>
       <span className="rd-aw-vt-b">
         {v.award ? <AwardBadge award={v.award} size={56} /> : <span className="rd-aw-gift" style={{ margin: "0 8px" }}><GiftIcon size={22} /></span>}
       </span>
@@ -33,7 +33,11 @@ function Ticket({ v, href }: { v: RiderVoucher; href: string }) {
         ) : v.source ? <span className="rd-label">{v.source}</span> : null}
         <span className="rd-display rd-aw-vt-h" style={{ display: "block" }}>{head}</span>
         {detail && <span className="rd-aw-vt-d" style={{ display: "block" }}>{detail}</span>}
-        <span className="rd-aw-vt-v" style={{ display: "block" }}>Gültig {voucherValidity(v.expiresAt)}</span>
+        {voucherExpiresSoon(v.expiresAt) ? (
+          <span className="rd-aw-vt-v rd-soon" style={{ display: "block" }}>Läuft bald ab: {voucherValidity(v.expiresAt)}</span>
+        ) : (
+          <span className="rd-aw-vt-v" style={{ display: "block" }}>Gültig {voucherValidity(v.expiresAt)}</span>
+        )}
       </span>
       <span className="rd-aw-vt-q">
         {QR_ICON}

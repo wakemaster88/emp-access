@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import { riderBase } from "@/lib/rider-base";
 import Link from "next/link";
 import { findRiderAuthProfileCached, requireRider, riderFamilyView } from "@/lib/rider-auth";
@@ -7,6 +8,7 @@ import { RiderChallengeVoting } from "@/components/rider/rider-challenge-voting"
 import { loadRiderChallengesCached, type RiderChallenge } from "@/lib/rider-challenges";
 import { metricLabelFor } from "@/lib/gamification";
 import { ChallengePrize, challengeTimeText as timeText } from "@/components/rider/rider-challenge-parts";
+import { challengeGapText, challengeRankingText } from "@/lib/rider-challenge-text";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Challenges" };
@@ -32,6 +34,7 @@ function asShown(c: RiderChallenge, name: string | null): RiderChallenge {
 }
 
 function ChallengeCard({ c, viewer }: { c: RiderChallenge; viewer: Viewer }) {
+  const gapText = challengeGapText(c, viewer.shownName);
   return (
     <div className="rd-card" style={{ gap: 10 }}>
       <div className="rd-card-head">
@@ -61,22 +64,21 @@ function ChallengeCard({ c, viewer }: { c: RiderChallenge; viewer: Viewer }) {
 
       {c.kind === "TOP_X" && c.phase !== "upcoming" && (
         <>
-          <div className="rd-between">
-            <b>
-              {viewer.shownName
-                ? c.rank != null ? `${viewer.shownName} ist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : `${viewer.shownName} ist noch nicht dabei`
-                : c.rank != null ? `Du bist auf Platz ${c.rank} · ${c.value} ${metricLabelFor(c.metric, c.value)}` : "Du bist noch nicht dabei"}
-            </b>
-            <span className="rd-muted">{c.participants} Fahrer dabei</span>
+          <div className="rd-stand">
+            <b>{challengeRankingText(c, viewer.shownName)}</b>
+            {gapText && <span className={c.gap != null && c.phase === "running" ? "rd-stand-gap" : "rd-muted"}>{gapText}</span>}
           </div>
           {c.top.length > 0 && (
             <div className="rd-rank">
               {c.top.map((t, i) => (
-                <div key={i} className={t.me ? "rd-rank-me" : undefined}>
-                  <span className="rd-pos">{t.rank}</span>
-                  <span className="rd-grow">{t.name}</span>
-                  <span>{t.value}</span>
-                </div>
+                <Fragment key={i}>
+                  {t.apart && <div className="rd-rank-skip" aria-hidden>⋯</div>}
+                  <div className={t.me ? "rd-rank-me" : undefined}>
+                    <span className="rd-pos">{t.rank}</span>
+                    <span className="rd-grow">{t.name}</span>
+                    <span>{t.value}</span>
+                  </div>
+                </Fragment>
               ))}
             </div>
           )}
@@ -136,7 +138,7 @@ export default async function RiderChallenges({ params }: { params: Promise<{ to
         <div className="rd-card rd-muted">
           <p style={{ margin: 0 }}>
             In Ranglisten und an deinen Fotos stehst du für andere als „Anonym“. Mit Spitzname und Zustimmung im{" "}
-            <Link href={`${(await riderBase(token))}/profil`}>Profil</Link> erscheinst du mit Spitznamen.
+            <Link href={`${(await riderBase(token))}/profil`} className="rd-tap">Profil</Link> erscheinst du mit Spitznamen.
           </p>
         </div>
       )}

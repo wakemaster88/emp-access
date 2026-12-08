@@ -588,6 +588,19 @@ export function rankStandings<K>(entries: Array<{ key: K; value: number }>, topC
   });
 }
 
+/**
+ * Wie viel einer Person bis zu einem Gewinnplatz fehlt; 0, wenn sie schon dort
+ * steht. `others` sind die Werte aller anderen. Passend zu `rankStandings`:
+ * Wer den Wert des letzten Gewinnerplatzes erreicht, gewinnt mit, und ohne
+ * mindestens 1 gewinnt niemand.
+ */
+export function winningGap(others: number[], topCount: number, mine: number): number {
+  if (topCount <= 0) return 0;
+  const sorted = others.filter((v) => v > 0).sort((a, b) => b - a);
+  const target = sorted.length >= topCount ? sorted[topCount - 1] : 1;
+  return Math.max(0, target - mine);
+}
+
 /** Bedingung einer Challenge in Worten. */
 export function challengeConditionText(c: {
   kind: ChallengeKind;
@@ -715,6 +728,16 @@ export function tempStatNote(stat: TempStat, visitDays: number): string {
 export function aheadOfPercent(own: number, others: number[], minOthers = 10): number | null {
   if (others.length < minOthers) return null;
   return Math.floor((others.filter((v) => v < own).length / others.length) * 100);
+}
+
+/**
+ * Satz zum Vergleich im Saisonrückblick; null unter 50 %. Wer vor allen
+ * anderen liegt, liest „Niemand war öfter da als du.“ statt „100 %“.
+ */
+export function aheadOfText(aheadOf: number | null, others: string): string | null {
+  if (aheadOf == null || aheadOf < 50) return null;
+  if (aheadOf >= 100) return "Niemand war öfter da als du.";
+  return `Damit warst du öfter da als ${aheadOf} % der ${others}.`;
 }
 
 /** So viele Tage vor dem Ablauf erinnert die Kunden-App an die Verlängerung. */

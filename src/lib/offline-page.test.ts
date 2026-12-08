@@ -42,7 +42,13 @@ test("Offline-Seite braucht ohne Netz keine weiteren Dateien", () => {
 });
 
 /** Service Worker mit Attrappen für Netz und Cache; gibt die registrierten Ereignisse zurück. */
-function runServiceWorker(store: Map<string, Response>, riderPages = new Map<string, Response>()) {
+function runServiceWorker(
+  store: Map<string, Response>,
+  riderPages = new Map<string, Response>(),
+  network: (url: string) => Promise<Response> = async () => {
+    throw new TypeError("offline");
+  },
+) {
   const handlers: Record<string, (event: unknown) => void> = {};
   const added: string[] = [];
   const cache = {
@@ -52,7 +58,9 @@ function runServiceWorker(store: Map<string, Response>, riderPages = new Map<str
     // Lokale Kopien der Kunden-App, Schlüssel ist die volle Adresse.
     match: async (key: unknown) => riderPages.get(String(key)),
     keys: async () => [],
-    put: async () => {},
+    put: async (key: unknown, res: Response) => {
+      riderPages.set(String(key), res);
+    },
     delete: async () => true,
   };
   const sandbox: Record<string, unknown> = {
@@ -66,9 +74,7 @@ function runServiceWorker(store: Map<string, Response>, riderPages = new Map<str
       match: async (url: string) => store.get(url),
       keys: async () => [],
     },
-    fetch: async () => {
-      throw new TypeError("offline");
-    },
+    fetch: async (url: unknown) => network(String(url)),
     URL,
     Map,
     Headers,
@@ -189,4 +195,74 @@ test("Kunden-App ohne Netz: liegt die gewünschte Seite lokal vor, kommt sie sta
   const start = `https://example.test/app/${RIDER_TOKEN}`;
   const res = await navigateOffline(`/app/${RIDER_TOKEN}`, new Map([["/offline-app.html", riderOfflinePage()]]), new Map([[start, riderCopy()]]));
   assert.equal(await res.text(), "<!doctype html>start");
+});
+
+/** Schickt dem Service Worker die Nachricht RIDER_KEEP und wartet, bis er fertig ist. */
+async function keepPages(urls: unknown, riderPages: Map<string, Response>, network?: (url: string) => Promise<Response>) {
+  const { handlers } = runServiceWorker(new Map(), riderPages, network);
+  let work: Promise<unknown> = Promise.resolve();
+  handlers.message({ data: { type: "RIDER_KEEP", urls }, waitUntil: (p: Promise<unknown>) => (work = p) });
+  await work;
+}
+
+const voucherPage = () => new Response("<!doctype html>gutschein", { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+
+test("Kunden-App: offene Gutscheine werden vorab lokal gespeichert", async () => {
+  const pages = new Map<string, Response>();
+  const asked: string[] = [];
+  const voucher = `https://example.test/app/${RIDER_TOKEN}/gutscheine/41`;
+  const family = `https://example.test/app/${RIDER_TOKEN}/als/zyxwvutsrqponmlkjihgfe/gutscheine/7`;
+  await keepPages([`/app/${RIDER_TOKEN}/gutscheine/41`, family], pages, async (url) => {
+    asked.push(url);
+    return voucherPage();
+  });
+  assert.deepEqual(asked, [voucher, family]);
+  assert.equal(await pages.get(voucher)!.clone().text(), "<!doctype html>gutschein");
+  // Die Kopie trägt ihren Zeitpunkt, damit die App ihr Alter kennt.
+  assert.ok(Number(pages.get(voucher)!.headers.get("x-emp-cached-at")) > 0);
+
+  // Eine frische Kopie wird nicht noch einmal geholt.
+  asked.length = 0;
+  await keepPages([voucher], pages, async (url) => {
+    asked.push(url);
+    return voucherPage();
+  });
+  assert.deepEqual(asked, []);
+});
+
+test("Kunden-App: vorab gespeichert werden nur Gutschein-Seiten der eigenen Herkunft", async () => {
+  const pages = new Map<string, Response>();
+  const asked: string[] = [];
+  const network = async (url: string) => {
+    asked.push(url);
+    return voucherPage();
+  };
+  await keepPages(
+    [
+      "https://fremd.test/app/abcdefghijklmnopqrstuv/gutscheine/1",
+      `/app/${RIDER_TOKEN}/profil`,
+      `/app/${RIDER_TOKEN}/gutscheine/1?x=1`,
+      `/app/${RIDER_TOKEN}/gutscheine/abc`,
+      "/app/kurz/gutscheine/1",
+      "/api/rider/abcdefghijklmnopqrstuv/kasse-code",
+      42,
+    ],
+    pages,
+    network,
+  );
+  assert.deepEqual(asked, []);
+  assert.equal(pages.size, 0);
+  // Keine Liste: nichts passiert.
+  await keepPages("nix", pages, network);
+  assert.deepEqual(asked, []);
+});
+
+test("Kunden-App: ohne Anmeldung oder mit Fehler wird nichts gespeichert", async () => {
+  const pages = new Map<string, Response>();
+  const url = `/app/${RIDER_TOKEN}/gutscheine/41`;
+  await keepPages([url], pages, async () => new Response("", { status: 401 }));
+  await keepPages([url], pages, async () => new Response("kaputt", { status: 500, headers: { "Content-Type": "text/html" } }));
+  await keepPages([url], pages, async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
+  await keepPages([url], pages);
+  assert.equal(pages.size, 0);
 });

@@ -14,7 +14,7 @@
       },
       "timeText": "noch 24 Tage",
       "ruleText": "Die besten 3 nach Starts gewinnen",
-      "standText": "Platz 2 von 17 · 41 Starts",
+      "standText": "Platz 9 von 17 · 12 Starts",
       "prize": {
         "label": "Gewinn",
         "voucher": "Tageskarte",
@@ -22,26 +22,51 @@
       },
       "task": null,
       "ranking": {
-        "text": "Du bist auf Platz 2 · 41 Starts",
+        "text": "Du bist auf Platz 9 von 17 · 12 Starts",
+        "gapText": "Noch 26 Starts bis zum Gewinnplatz",
         "participantsText": "17 Fahrer dabei",
         "rows": [
           {
             "rank": 1,
             "name": "Anonym",
             "value": 59,
-            "me": false
+            "me": false,
+            "apart": false
           },
           {
             "rank": 2,
-            "name": "Du",
+            "name": "Wakequeen",
             "value": 41,
-            "me": true
+            "me": false,
+            "apart": false
           },
           {
             "rank": 3,
             "name": "Lenny",
             "value": 38,
-            "me": false
+            "me": false,
+            "apart": false
+          },
+          {
+            "rank": 4,
+            "name": "Anonym",
+            "value": 30,
+            "me": false,
+            "apart": false
+          },
+          {
+            "rank": 5,
+            "name": "Kicker-Kalle",
+            "value": 24,
+            "me": false,
+            "apart": false
+          },
+          {
+            "rank": 9,
+            "name": "Du",
+            "value": 12,
+            "me": true,
+            "apart": true
           }
         ]
       },

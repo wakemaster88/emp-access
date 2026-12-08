@@ -112,13 +112,14 @@ export function RiderPush({ token }: { token: string }) {
   if (state === "checking" || state === "hidden") return null;
 
   return (
+    <>
+    <div className="rd-between rd-sec">
+      <h2 className="rd-label">Benachrichtigungen</h2>
+      {(state === "on" || state === "off") && (
+        <span className={`rd-pill ${state === "on" ? "rd-pill-open" : "rd-pill-off"}`}>{state === "on" ? "an" : "aus"}</span>
+      )}
+    </div>
     <div className="rd-card" style={{ gap: 10 }}>
-      <div className="rd-between">
-        <b>Benachrichtigungen</b>
-        {(state === "on" || state === "off") && (
-          <span className={`rd-pill ${state === "on" ? "rd-pill-open" : "rd-pill-off"}`}>{state === "on" ? "an" : "aus"}</span>
-        )}
-      </div>
       {state === "needs-install" && (
         <span className="rd-muted">
           Auf iPhone und iPad nur in der App: in Safari Teilen, dann „Zum Home-Bildschirm“.
@@ -135,5 +136,6 @@ export function RiderPush({ token }: { token: string }) {
       )}
       {error && <div className="rd-msg rd-msg-err" role="alert">{error}</div>}
     </div>
+    </>
   );
 }
