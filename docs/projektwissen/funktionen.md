@@ -962,6 +962,39 @@ Excel-Import (`/api/warenwirtschaft/import`, Taste „Excel importieren“ auf A
   - Abo-Shop: „Shop lädt …“ in der weißen Fläche, bis das Fenster von anny
     steht; darunter immer „Shop im Browser öffnen“.
   - Der Installations-Hinweis kommt erst beim zweiten Besuch.
+- **Rechtliches und Hilfe** (08.12.2026): Am Ende des Profils stehen
+  „Hilfe“, „Datenschutz“ und „Impressum“ (`riderLinks` in
+  `lib/rider-account-text`), auf `/app` unter dem Formular Datenschutz und
+  Impressum. Die Seiten liegen auf der Website (`RIDER_LEGAL`). „Hilfe“
+  schreibt an die Antwort-Adresse aus den Mail-Einstellungen
+  (`riderHelpUrl`: `replyTo`, sonst `fromEmail`, nie eine
+  no-reply-Adresse), ohne Adresse geht es zur Website. Die native App
+  bekommt dieselben Links über `native/profile` (`links`).
+- **App-Konto löschen** (08.12.2026, Aaron: „das löschen beschränkt sich
+  auf die in der App gesammelten Daten und nicht das Abo oder vor Ort
+  gesammelten Daten“): Taste am Ende des eigenen Profils
+  (`RiderAccountDelete`), `POST /api/rider/<token>/auth/delete-account`
+  mit `{ confirm: true, password? }` (Passwort nötig, wenn eines gesetzt
+  ist), Regeln in `lib/rider-account-delete`.
+  - Gelöscht: Anmeldung (Adresse, Passwort, Passkeys, alle Sitzungen, der
+    Link bekommt ein neues Token), Push-Abos, Spitzname, Zustimmung zur
+    Rangliste, in der App gewähltes Profilbild, Challenge-Fotos und
+    Stimmen, Stimmen für die Musik, Zugehörigkeit zur Familie; auf dem
+    Gerät der lokale Speicher der App.
+  - Bleibt: Abo und Tickets, Kundenkonto, Bändchen, Scans, Starts und
+    Besuchstage, Awards, Gutscheine, genutzte Skills, Geschenke, Name,
+    Geburtsdatum, Foto von der Kasse. Statistik löschen gibt es nicht
+    (Aaron, 20.11.2026).
+  - Hängt an der Person nichts von der Anlage (kein Ticket, kein
+    Kundenkonto, kein Bändchen), verschwindet die ganze Zeile.
+  - Geht die letzte Erwachsene einer Familie, werden auch die App-Daten
+    der Kinder ohne eigenen Zugang geleert (Spitzname, Profilbild, Fotos,
+    Stimmen) und ihr Link wird neu; sonst könnte sie niemand mehr ändern.
+    Die Familie löst sich über `tidyFamily` auf.
+  - Danach `/app?konto=geloescht` mit Hinweis. Mit dem Abo lässt sich
+    jederzeit ein neuer Zugang einrichten (Mail-Link oder Kasse).
+  - Die Sätze stehen einmal in `APP_ACCOUNT_DELETE`; die native App liest
+    sie aus `native/profile` (`deleteAccount`, null in der Familienansicht).
 - **Anmeldung** auf `/app` seit 20.11.2026 nur per E-Mail (Aaron: Karte und
   Geburtsdatum war schlecht, es soll auch ohne Abo gehen). Siehe Abschnitt
   „Anmeldung per E-Mail“ unten. Ergebnis ist der persönliche Link

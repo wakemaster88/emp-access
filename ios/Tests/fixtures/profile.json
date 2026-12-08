@@ -58,5 +58,48 @@
     "hasPassword": true,
     "passkeys": 1
   },
-  "note": null
+  "note": null,
+  "links": [
+    {
+      "id": "help",
+      "label": "Hilfe: schreib uns",
+      "url": "mailto:hilfe@example.com?subject=Ride%20Pass"
+    },
+    {
+      "id": "privacy",
+      "label": "Datenschutz",
+      "url": "https://www.tuttenbrocksee.com/datenschutz"
+    },
+    {
+      "id": "imprint",
+      "label": "Impressum",
+      "url": "https://www.tuttenbrocksee.com/impressum"
+    }
+  ],
+  "deleteAccount": {
+    "title": "App-Konto löschen",
+    "question": "App-Konto löschen?",
+    "intro": "Gelöscht wird, was du in der App angelegt hast. Dein Abo und alles, was am See gezählt wurde, bleibt.",
+    "deletesTitle": "Das wird gelöscht",
+    "deletes": [
+      "Deine Anmeldung: E-Mail-Adresse, Passwort und Passkeys",
+      "Spitzname, Profilbild und die Zustimmung zur Rangliste",
+      "Deine Fotos und Stimmen in Challenges und deine Stimmen für die Musik",
+      "Benachrichtigungen auf deinen Geräten",
+      "Deine Verbindung zur Familie in der App"
+    ],
+    "keepsTitle": "Das bleibt",
+    "keeps": [
+      "Dein Abo und was dazu an der Kasse und beim Buchen gespeichert ist",
+      "Starts, Besuchstage, Awards und Gutscheine",
+      "Name, Geburtsdatum und das Foto von der Kasse"
+    ],
+    "familyNote": "Verwaltet danach niemand mehr eure Familie, löschen wir auch Spitzname, Profilbild, Challenge-Fotos und Stimmen der Kinder ohne eigenen Zugang.",
+    "after": "Dein bisheriger Link gilt danach nicht mehr. Mit deinem Abo kannst du dir jederzeit einen neuen Zugang einrichten.",
+    "passwordLabel": "Zur Bestätigung dein Passwort",
+    "confirmLabel": "Endgültig löschen",
+    "cancelLabel": "Abbrechen",
+    "doneText": "Dein App-Konto ist gelöscht. Abo und Statistik bleiben bei uns gespeichert.",
+    "needsPassword": true
+  }
 }

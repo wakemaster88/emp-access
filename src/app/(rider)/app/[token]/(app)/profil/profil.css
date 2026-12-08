@@ -69,3 +69,13 @@ div.rd-avatar { cursor: default; }
 /* Ende des Profils: Abmelden. */
 .rd-sec-end { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
 .rd-note { padding: 0 2px; }
+
+/* Rechtliches und Hilfe: drei Zeilen mit Pfeil. */
+.rd-root .rd-legal-list > a { min-height: 50px; font-weight: 600; }
+.rd-legal-list > a > svg { flex: none; color: var(--rd-muted); }
+
+/* App-Konto löschen: unauffällige Zeile ganz am Ende, die Erklärung erst nach dem Tippen. */
+.rd-delete-open { align-self: center; margin-top: 6px; color: var(--rd-danger); }
+.rd-delete { gap: 12px; border-color: var(--rd-danger); }
+.rd-delete > b:focus { outline: none; }
+.rd-delete-list { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--rd-soft); }

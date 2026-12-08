@@ -914,6 +914,9 @@ html[data-rd-intro="skip"] .rd-intro { display: none; }
 .rd-wl-sent { align-items: flex-start; }
 .rd-wl-sent-icon { width: 52px; height: 52px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--rd-accent); color: var(--rd-on-accent); }
 .rd-wl-mail { color: var(--rd-text); overflow-wrap: anywhere; }
+/* Datenschutz und Impressum unter der Willkommensseite. */
+.rd-legal { display: flex; justify-content: center; gap: 8px 20px; flex-wrap: wrap; }
+.rd-root .rd-legal a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; font-size: 0.8125rem; font-weight: 600; color: var(--rd-soft); text-decoration: underline; text-underline-offset: 3px; }
 .rd-wl-foot { margin: 0; text-align: center; font-size: 0.8125rem; padding: 0 8px; text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) {
   .rd-wl-badges .rd-badge { animation: none; }
