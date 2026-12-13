@@ -6,29 +6,61 @@
  * Formatierung im Text: **fett**, [Linktext](https://…), Leerzeile = neuer Absatz.
  */
 
+/** Kachel im Baustein „Angebote“: Bild, Titel, eine Zeile und ein Link. */
+export type NewsletterOffer = {
+  title: string;
+  text?: string;
+  image?: string;
+  alt?: string;
+  /** Beschriftung des Links, leer: „Ansehen“. */
+  label?: string;
+  url?: string;
+};
+
+/** Schritt im Baustein „Schritte“ (nummeriert). Typen statt Interfaces, damit sie als JSON in Prisma passen. */
+export type NewsletterStep = {
+  title: string;
+  text?: string;
+};
+
 export type NewsletterBlock =
-  | { type: "heading"; text: string }
+  | { type: "heading"; text: string; /** Kleine Zeile über der Überschrift. */ kicker?: string }
   | { type: "text"; text: string }
   | { type: "image"; url: string; alt?: string; link?: string }
   | { type: "button"; label: string; url: string }
+  | { type: "offers"; items: NewsletterOffer[] }
+  | { type: "steps"; items: NewsletterStep[] }
+  | { type: "box"; kicker?: string; title: string; text?: string; label?: string; url?: string }
   | { type: "divider" };
 
 export type NewsletterBlockType = NewsletterBlock["type"];
 
-export const BLOCK_TYPES: NewsletterBlockType[] = ["heading", "text", "image", "button", "divider"];
+export const BLOCK_TYPES: NewsletterBlockType[] = ["heading", "text", "image", "button", "offers", "steps", "box", "divider"];
 
 export const BLOCK_LABEL: Record<NewsletterBlockType, string> = {
   heading: "Überschrift",
   text: "Text",
   image: "Bild",
   button: "Taste",
+  offers: "Angebote",
+  steps: "Schritte",
+  box: "Hinweis-Box",
   divider: "Trennlinie",
 };
+
+/** Kacheln je Baustein „Angebote“ und Schritte je Baustein „Schritte“. */
+export const MAX_OFFERS = 3;
+export const MIN_STEPS = 2;
+export const MAX_STEPS = 4;
 
 const MAX_BLOCKS = 40;
 const MAX_TEXT = 5_000;
 const MAX_SHORT = 200;
 const MAX_URL = 2_000;
+const MAX_TITLE = 80;
+const MAX_LINE = 300;
+const MAX_LABEL = 40;
+const MAX_BOX_TEXT = 1_000;
 
 export function escapeHtml(s: string): string {
   return s
@@ -78,7 +110,9 @@ export function parseBlocks(input: unknown): { blocks: NewsletterBlock[] } | { e
       case "heading": {
         const text = str(raw.text, MAX_SHORT);
         if (text === null) return { error: `Überschrift ${n}: höchstens ${MAX_SHORT} Zeichen` };
-        if (text) blocks.push({ type: "heading", text });
+        const kicker = str(raw.kicker ?? "", 60);
+        if (kicker === null) return { error: `Überschrift ${n}: Dachzeile höchstens 60 Zeichen` };
+        if (text) blocks.push({ type: "heading", text, ...(kicker ? { kicker } : {}) });
         break;
       }
       case "text": {
@@ -105,6 +139,40 @@ export function parseBlocks(input: unknown): { blocks: NewsletterBlock[] } | { e
         blocks.push({ type: "button", label, url });
         break;
       }
+      case "offers": {
+        const parsed = parseOffers(raw.items, n);
+        if ("error" in parsed) return parsed;
+        blocks.push({ type: "offers", items: parsed.items });
+        break;
+      }
+      case "steps": {
+        const parsed = parseSteps(raw.items, n);
+        if ("error" in parsed) return parsed;
+        blocks.push({ type: "steps", items: parsed.items });
+        break;
+      }
+      case "box": {
+        const title = str(raw.title, 120);
+        if (!title) return { error: `Hinweis-Box ${n}: Überschrift fehlt (höchstens 120 Zeichen)` };
+        const kicker = str(raw.kicker ?? "", 60);
+        if (kicker === null) return { error: `Hinweis-Box ${n}: Dachzeile höchstens 60 Zeichen` };
+        const text = str(raw.text ?? "", MAX_BOX_TEXT);
+        if (text === null) return { error: `Hinweis-Box ${n}: Text höchstens ${MAX_BOX_TEXT} Zeichen` };
+        const label = str(raw.label ?? "", 60);
+        if (label === null) return { error: `Hinweis-Box ${n}: Beschriftung höchstens 60 Zeichen` };
+        const url = str(raw.url ?? "", MAX_URL) ?? "";
+        if (url && !isLinkUrl(url)) return { error: `Hinweis-Box ${n}: Ziel ist keine gültige Adresse` };
+        if (label && !url) return { error: `Hinweis-Box ${n}: Taste braucht ein Ziel` };
+        if (url && !label) return { error: `Hinweis-Box ${n}: Taste braucht eine Beschriftung` };
+        blocks.push({
+          type: "box",
+          title,
+          ...(kicker ? { kicker } : {}),
+          ...(text ? { text } : {}),
+          ...(label && url ? { label, url } : {}),
+        });
+        break;
+      }
       case "divider":
         blocks.push({ type: "divider" });
         break;
@@ -113,6 +181,56 @@ export function parseBlocks(input: unknown): { blocks: NewsletterBlock[] } | { e
     }
   }
   return { blocks };
+}
+
+function parseOffers(input: unknown, n: number): { items: NewsletterOffer[] } | { error: string } {
+  if (!Array.isArray(input) || input.length === 0) return { error: `Angebote ${n}: mindestens eine Kachel` };
+  if (input.length > MAX_OFFERS) return { error: `Angebote ${n}: höchstens ${MAX_OFFERS} Kacheln` };
+  const items: NewsletterOffer[] = [];
+  for (let k = 0; k < input.length; k++) {
+    const raw = input[k] as Record<string, unknown> | null;
+    const where = `Angebote ${n}, Kachel ${k + 1}`;
+    if (!raw || typeof raw !== "object") return { error: `${where} ist ungültig` };
+    const title = str(raw.title, MAX_TITLE);
+    if (!title) return { error: `${where}: Titel fehlt (höchstens ${MAX_TITLE} Zeichen)` };
+    const text = str(raw.text ?? "", MAX_LINE);
+    if (text === null) return { error: `${where}: Text höchstens ${MAX_LINE} Zeichen` };
+    const image = str(raw.image ?? "", MAX_URL) ?? "";
+    if (image && !isHttpsUrl(image)) return { error: `${where}: Bild braucht eine https-Adresse` };
+    const alt = str(raw.alt ?? "", MAX_SHORT);
+    if (alt === null) return { error: `${where}: Beschreibung zu lang` };
+    const label = str(raw.label ?? "", MAX_LABEL);
+    if (label === null) return { error: `${where}: Beschriftung höchstens ${MAX_LABEL} Zeichen` };
+    const url = str(raw.url ?? "", MAX_URL) ?? "";
+    if (url && !isLinkUrl(url)) return { error: `${where}: Link ist keine gültige Adresse` };
+    items.push({
+      title,
+      ...(text ? { text } : {}),
+      ...(image ? { image } : {}),
+      ...(image && alt ? { alt } : {}),
+      ...(url && label ? { label } : {}),
+      ...(url ? { url } : {}),
+    });
+  }
+  return { items };
+}
+
+function parseSteps(input: unknown, n: number): { items: NewsletterStep[] } | { error: string } {
+  if (!Array.isArray(input) || input.length < MIN_STEPS || input.length > MAX_STEPS) {
+    return { error: `Schritte ${n}: ${MIN_STEPS} bis ${MAX_STEPS} Schritte` };
+  }
+  const items: NewsletterStep[] = [];
+  for (let k = 0; k < input.length; k++) {
+    const raw = input[k] as Record<string, unknown> | null;
+    const where = `Schritte ${n}, Schritt ${k + 1}`;
+    if (!raw || typeof raw !== "object") return { error: `${where} ist ungültig` };
+    const title = str(raw.title, MAX_TITLE);
+    if (!title) return { error: `${where}: Titel fehlt (höchstens ${MAX_TITLE} Zeichen)` };
+    const text = str(raw.text ?? "", MAX_LINE);
+    if (text === null) return { error: `${where}: Text höchstens ${MAX_LINE} Zeichen` };
+    items.push({ title, ...(text ? { text } : {}) });
+  }
+  return { items };
 }
 
 const LINK_RE = /\[([^\]\n]{1,200})\]\(([^)\s]{1,2000})\)/g;
@@ -162,6 +280,8 @@ export function linkLabels(blocks: NewsletterBlock[]): Map<string, string> {
     if (b.type === "button") add(b.url, b.label);
     else if (b.type === "image") add(b.link, b.alt ? `Bild: ${b.alt}` : "Bild");
     else if (b.type === "text") for (const m of b.text.matchAll(LINK_RE)) add(m[2], m[1].replace(/\*\*/g, ""));
+    else if (b.type === "offers") for (const o of b.items) add(o.url, o.title);
+    else if (b.type === "box") add(b.url, b.label ?? b.title);
   }
   return out;
 }
@@ -262,12 +382,86 @@ function paragraphs(text: string, color: string, style: string): string {
     .join("");
 }
 
-function blockHtml(b: NewsletterBlock, c: { color: string; onColor: string }, h1: boolean): string {
+/** Spalten nebeneinander; auf dem Handy (bis 620 px) untereinander (.nl-col). */
+function columnsHtml(cells: string[], gap: number, align: "left" | "center"): string {
+  const width = Math.floor(100 / cells.length);
+  const tds = cells
+    .map((cell, i) => {
+      const left = i === 0 ? 0 : gap / 2;
+      const right = i === cells.length - 1 ? 0 : gap / 2;
+      return `<td class="nl-col" width="${width}%" valign="top" align="${align}" style="width:${width}%;padding:0 ${right}px 0 ${left}px;vertical-align:top;text-align:${align};">${cell}</td>`;
+    })
+    .join("");
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:4px 0 24px;"><tr>${tds}</tr></table>`;
+}
+
+function kickerHtml(text: string, color: string, extraClass = "", margin = "8px 0 6px"): string {
+  return `<p class="nl-kicker${extraClass}" style="margin:${margin};font-family:${FONT};font-size:12px;line-height:1.4;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:${color};">${escapeHtml(text)}</p>`;
+}
+
+function offerHtml(o: NewsletterOffer, c: { color: string }): string {
+  const img = o.image
+    ? `<img src="${escapeHtml(o.image)}" alt="${escapeHtml(o.alt ?? "")}" width="168" style="display:block;width:100%;height:auto;border:0;border-radius:12px;">`
+    : "";
+  const imgHtml = img ? `<div style="margin:0 0 12px;">${o.url ? `<a href="${escapeHtml(o.url)}">${img}</a>` : img}</div>` : "";
+  const title = `<p class="nl-ink" style="margin:0 0 4px;font-family:${FONT};font-size:17px;line-height:1.3;font-weight:700;color:${INK};">${escapeHtml(o.title)}</p>`;
+  const text = o.text
+    ? `<p class="nl-text" style="margin:0 0 8px;font-family:${FONT};font-size:14px;line-height:1.5;color:${TEXT_COLOR};">${inlineHtml(o.text, c.color)}</p>`
+    : "";
+  const link = o.url
+    ? `<p class="nl-text" style="margin:0;font-family:${FONT};font-size:15px;line-height:1.4;font-weight:700;"><a href="${escapeHtml(o.url)}" style="color:${c.color};text-decoration:none;">${escapeHtml(o.label || "Ansehen")}&nbsp;&rarr;</a></p>`
+    : "";
+  return imgHtml + title + text + link;
+}
+
+function stepHtml(st: NewsletterStep, i: number, c: { accent: string }): string {
+  const onAccent = textOn(c.accent);
+  const circle =
+    `<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 10px;"><tr>` +
+    `<td width="40" height="40" align="center" valign="middle" style="width:40px;height:40px;border-radius:20px;background:${c.accent};font-family:${FONT};font-size:18px;line-height:40px;font-weight:700;color:${onAccent};text-align:center;">${i + 1}</td>` +
+    `</tr></table>`;
+  const title = `<p class="nl-ink" style="margin:0 0 4px;font-family:${FONT};font-size:16px;line-height:1.3;font-weight:700;color:${INK};">${escapeHtml(st.title)}</p>`;
+  const text = st.text
+    ? `<p class="nl-text" style="margin:0;font-family:${FONT};font-size:14px;line-height:1.5;color:${TEXT_COLOR};">${escapeHtml(st.text)}</p>`
+    : "";
+  return circle + title + text;
+}
+
+function blockHtml(b: NewsletterBlock, c: { color: string; onColor: string; accent: string }, h1: boolean): string {
   switch (b.type) {
-    case "heading":
+    case "heading": {
+      const kicker = b.kicker ? kickerHtml(b.kicker, c.color, "", h1 ? "0 0 6px" : "16px 0 4px") : "";
+      const top = b.kicker ? "0" : "8px";
       return h1
-        ? `<h1 class="nl-h1 nl-ink" style="margin:0 0 16px;font-family:${FONT};font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-0.3px;color:${INK};">${escapeHtml(b.text)}</h1>`
-        : `<h2 class="nl-ink" style="margin:8px 0 12px;font-family:${FONT};font-size:22px;line-height:1.3;font-weight:700;color:${INK};">${escapeHtml(b.text)}</h2>`;
+        ? `${kicker}<h1 class="nl-h1 nl-ink" style="margin:0 0 16px;font-family:${FONT};font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-0.3px;color:${INK};">${escapeHtml(b.text)}</h1>`
+        : `${kicker}<h2 class="nl-ink" style="margin:${top} 0 12px;font-family:${FONT};font-size:22px;line-height:1.3;font-weight:700;color:${INK};">${escapeHtml(b.text)}</h2>`;
+    }
+    case "offers":
+      return columnsHtml(b.items.map((o) => offerHtml(o, c)), 16, "left");
+    case "steps":
+      return columnsHtml(b.items.map((st, i) => stepHtml(st, i, c)), 16, "center");
+    case "box": {
+      const onAccent = textOn(c.accent);
+      const kicker = b.kicker ? kickerHtml(b.kicker, c.accent, " nl-keep", "0 0 6px") : "";
+      const title = `<p style="margin:0 0 8px;font-family:${FONT};font-size:22px;line-height:1.25;font-weight:700;color:${c.onColor};">${escapeHtml(b.title)}</p>`;
+      const text = b.text
+        ? b.text
+            .split(/\n{2,}/)
+            .map((p) => `<p style="margin:0 0 12px;font-family:${FONT};font-size:15px;line-height:1.6;color:${c.onColor};opacity:0.92;">${p.split("\n").map((line) => inlineHtml(line, c.accent)).join("<br>")}</p>`)
+            .join("")
+        : "";
+      const button =
+        b.label && b.url
+          ? `<table role="presentation" class="nl-btn" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 0;border-collapse:separate;">` +
+            `<tr><td align="center" style="border-radius:999px;background:${c.accent};">` +
+            `<a href="${escapeHtml(b.url)}" style="display:inline-block;padding:13px 26px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:700;color:${onAccent};text-decoration:none;border-radius:999px;">${escapeHtml(b.label)}</a>` +
+            `</td></tr></table>`
+          : "";
+      return (
+        `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:8px 0 24px;border-collapse:separate;">` +
+        `<tr><td class="nl-box" style="background:${c.color};border-radius:16px;padding:24px 24px 22px;">${kicker}${title}${text}${button}</td></tr></table>`
+      );
+    }
     case "text":
       return paragraphs(b.text, c.color, `margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.65;color:${TEXT_COLOR};`);
     case "image": {
@@ -289,7 +483,17 @@ function blockHtml(b: NewsletterBlock, c: { color: string; onColor: string }, h1
 function blockText(b: NewsletterBlock): string {
   switch (b.type) {
     case "heading":
-      return b.text.toUpperCase();
+      return b.kicker ? `${b.kicker}\n${b.text.toUpperCase()}` : b.text.toUpperCase();
+    case "offers":
+      return b.items
+        .map((o) => [o.title, o.text ? inlineText(o.text) : "", o.url ? `${o.label || "Ansehen"}: ${o.url}` : ""].filter(Boolean).join("\n"))
+        .join("\n\n");
+    case "steps":
+      return b.items.map((st, i) => `${i + 1}. ${st.title}${st.text ? `: ${st.text}` : ""}`).join("\n");
+    case "box":
+      return [b.kicker ?? "", b.title.toUpperCase(), b.text ? inlineText(b.text) : "", b.label && b.url ? `${b.label}: ${b.url}` : ""]
+        .filter(Boolean)
+        .join("\n");
     case "text":
       return inlineText(b.text);
     case "image":
@@ -358,6 +562,7 @@ export function renderNewsletterHtml(blocks: NewsletterBlock[], ctx: RenderConte
     `.nl-text{color:${DARK_TEXT}!important}` +
     `.nl-text a{color:${darkLink}!important}` +
     `.nl-line{border-top-color:${DARK_LINE}!important}` +
+    `.nl-kicker:not(.nl-keep){color:${darkLink}!important}` +
     `}\n` +
     // Outlook.com im Dunkelmodus setzt diese Attribute an geänderte Elemente.
     `[data-ogsb] .nl-page{background:${DARK_PAGE}!important}` +
@@ -365,7 +570,8 @@ export function renderNewsletterHtml(blocks: NewsletterBlock[], ctx: RenderConte
     `[data-ogsb] .nl-foot{background:${DARK_FOOT}!important}` +
     `[data-ogsc] .nl-ink{color:${DARK_INK}!important}` +
     `[data-ogsc] .nl-text{color:${DARK_TEXT}!important}` +
-    `[data-ogsc] .nl-text a{color:${darkLink}!important}`;
+    `[data-ogsc] .nl-text a{color:${darkLink}!important}` +
+    `[data-ogsc] .nl-kicker:not(.nl-keep){color:${darkLink}!important}`;
   // Füllzeichen nach der Vorschauzeile, damit das Postfach keinen Text aus der Mail anhängt.
   const preheader = ctx.preheader
     ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${escapeHtml(ctx.preheader)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>`
@@ -390,6 +596,7 @@ img{-ms-interpolation-mode:bicubic}
 .nl-h1{font-size:26px!important}
 .nl-btn{width:100%!important}
 .nl-btn a{display:block!important}
+.nl-col{display:block!important;width:100%!important;padding:0 0 22px!important}
 }
 ${darkCss}
 </style>
