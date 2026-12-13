@@ -401,8 +401,11 @@ Gäste › Newsletter (`/newsletter`, nur Admins) mit drei Reitern:
 
 - **Aussendungen**: Liste mit Empfängern, Zugestellt und Status. „Aussendung
   anlegen“ fragt den Betreff und öffnet den Editor `/newsletter/<id>`.
-- **Editor** (nur Entwürfe): Bausteine Überschrift, Text, Bild (https-Adresse),
-  Taste und Trennlinie, verschieben und entfernen, Vorschau rechts mit
+- **Editor** (nur Entwürfe): Bausteine Überschrift (mit optionaler Dachzeile),
+  Text, Bild (https-Adresse), Taste, Angebote (1–3 Kacheln mit Bild, Titel,
+  Zeile und Link nebeneinander, auf dem Handy untereinander), Schritte (2–4,
+  nummeriert), Hinweis-Box (Fläche in der Hauptfarbe mit gelber Taste) und
+  Trennlinie, verschieben und entfernen, Vorschau rechts mit
   denselben Funktionen wie die echte Mail (`renderNewsletterHtml`, Rahmen mit
   `sandbox`). Testmail speichert vorher und geht auch bei ausgeschaltetem
   Versand. „An N senden“ speichert, startet und braucht alles bereit.

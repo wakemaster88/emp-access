@@ -149,3 +149,93 @@ test("publicPageHtml: Logo, Akzentlinie und Taste in der Hauptfarbe", () => {
   assert.match(html, /background:#1a6d73;color:#ffffff/);
   assert.doesNotMatch(html, /<script/i);
 });
+
+test("parseBlocks: Angebote, Schritte, Hinweis-Box und Dachzeile", () => {
+  const r = parseBlocks([
+    { type: "heading", text: "Lieblinge", kicker: " Unterm Baum " },
+    {
+      type: "offers",
+      items: [
+        { title: "Wakeboard 2 Std.", text: "36 €", image: "https://a.de/w.jpg", alt: "Fahrer", label: "Verschenken", url: "https://a.de/w" },
+        { title: "Nur Titel", alt: "ohne Bild fällt weg", label: "ohne Link fällt weg" },
+      ],
+    },
+    { type: "steps", items: [{ title: "Aussuchen", text: "Online wählen" }, { title: "Verschenken" }] },
+    { type: "box", kicker: "Für Stammgäste", title: "Abo", text: "Ab 49 €", label: "Ansehen", url: "https://a.de/abo" },
+    { type: "box", title: "Nur Titel" },
+  ]);
+  assert.ok("blocks" in r);
+  assert.deepEqual(r.blocks, [
+    { type: "heading", text: "Lieblinge", kicker: "Unterm Baum" },
+    {
+      type: "offers",
+      items: [
+        { title: "Wakeboard 2 Std.", text: "36 €", image: "https://a.de/w.jpg", alt: "Fahrer", label: "Verschenken", url: "https://a.de/w" },
+        { title: "Nur Titel" },
+      ],
+    },
+    { type: "steps", items: [{ title: "Aussuchen", text: "Online wählen" }, { title: "Verschenken" }] },
+    { type: "box", kicker: "Für Stammgäste", title: "Abo", text: "Ab 49 €", label: "Ansehen", url: "https://a.de/abo" },
+    { type: "box", title: "Nur Titel" },
+  ]);
+});
+
+test("parseBlocks: neue Bausteine prüfen Grenzen und Adressen", () => {
+  const offer = { title: "x" };
+  assert.ok("error" in parseBlocks([{ type: "offers", items: [] }]));
+  assert.ok("error" in parseBlocks([{ type: "offers", items: [offer, offer, offer, offer] }]));
+  assert.ok("error" in parseBlocks([{ type: "offers", items: [{ title: "" }] }]));
+  assert.ok("error" in parseBlocks([{ type: "offers", items: [{ title: "x", image: "http://a.de/x.jpg" }] }]));
+  assert.ok("error" in parseBlocks([{ type: "offers", items: [{ title: "x", url: "javascript:alert(1)" }] }]));
+  assert.ok("error" in parseBlocks([{ type: "steps", items: [{ title: "nur einer" }] }]));
+  assert.ok("error" in parseBlocks([{ type: "steps", items: Array.from({ length: 5 }, () => ({ title: "x" })) }]));
+  assert.ok("error" in parseBlocks([{ type: "box", title: "" }]));
+  assert.ok("error" in parseBlocks([{ type: "box", title: "x", label: "Taste ohne Ziel" }]));
+  assert.ok("error" in parseBlocks([{ type: "box", title: "x", url: "https://a.de" }]));
+  assert.ok("error" in parseBlocks([{ type: "heading", text: "x", kicker: "k".repeat(61) }]));
+});
+
+test("renderNewsletterHtml: Angebote in Spalten, Schritte nummeriert, Box in der Hauptfarbe", () => {
+  const html = renderNewsletterHtml(
+    [
+      { type: "heading", text: "Weihnachten", kicker: "Geschenkidee" },
+      {
+        type: "offers",
+        items: [
+          { title: "Wakeboard <2 Std.>", text: "**36 €**", image: "https://a.de/w.jpg", url: "https://a.de/w" },
+          { title: "Aquapark", url: "https://a.de/a", label: "Verschenken" },
+        ],
+      },
+      { type: "steps", items: [{ title: "Aussuchen" }, { title: "Bezahlen" }, { title: "Freuen" }] },
+      { type: "box", kicker: "Stammgäste", title: "Abo", text: "Ab 49 €", label: "Ansehen", url: "https://a.de/abo" },
+    ],
+    { brand: { accountName: "TwinCable", color: "#1a6d73", accentColor: "#fbbf24" } },
+  );
+  assert.match(html, /nl-kicker[^>]*>Geschenkidee</);
+  assert.equal((html.match(/class="nl-col" width="50%"/g) ?? []).length, 2);
+  assert.equal((html.match(/class="nl-col" width="33%"/g) ?? []).length, 3);
+  assert.match(html, /Wakeboard &lt;2 Std\.&gt;/);
+  assert.match(html, /<strong>36 €<\/strong>/);
+  assert.match(html, />Ansehen&nbsp;&rarr;</);
+  assert.match(html, />Verschenken&nbsp;&rarr;</);
+  assert.match(html, /class="nl-box" style="background:#1a6d73;/);
+  // Taste in der Box: Gelb mit dunkler Schrift.
+  assert.match(html, /background:#fbbf24;"><a href="https:\/\/a\.de\/abo" style="[^"]*color:#0f172a;/);
+  assert.match(html, /\.nl-col\{display:block!important;width:100%!important/);
+});
+
+test("renderNewsletterText: neue Bausteine als lesbarer Text", () => {
+  const text = renderNewsletterText(
+    [
+      { type: "heading", text: "Lieblinge", kicker: "Unterm Baum" },
+      { type: "offers", items: [{ title: "SUP", text: "16 €", url: "https://a.de/s" }] },
+      { type: "steps", items: [{ title: "Aussuchen", text: "online" }, { title: "Freuen" }] },
+      { type: "box", title: "Abo", label: "Ansehen", url: "https://a.de/abo" },
+    ],
+    { brand: { accountName: "x" } },
+  );
+  assert.match(text, /Unterm Baum\nLIEBLINGE/);
+  assert.match(text, /SUP\n16 €\nAnsehen: https:\/\/a\.de\/s/);
+  assert.match(text, /1\. Aussuchen: online\n2\. Freuen/);
+  assert.match(text, /ABO\nAnsehen: https:\/\/a\.de\/abo/);
+});

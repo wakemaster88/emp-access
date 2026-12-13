@@ -60,3 +60,24 @@ test("tagNewsletterBlocks: ohne Kürzel oder Rechner nichts ändern", () => {
   assert.equal(tagNewsletterBlocks(blocks, "", ["a.de"]), blocks);
   assert.equal(tagNewsletterBlocks(blocks, "k", [null, undefined]), blocks);
 });
+
+test("tagNewsletterBlocks: auch Links in Angeboten und Hinweis-Box", () => {
+  const blocks: NewsletterBlock[] = [
+    { type: "offers", items: [{ title: "a", url: "https://www.tuttenbrocksee.com/shop" }, { title: "b", url: "https://anny.co/x" }, { title: "c" }] },
+    { type: "box", title: "Abo", label: "Ansehen", url: "https://tuttenbrocksee.com/wakeboard" },
+    { type: "box", title: "ohne Taste" },
+  ];
+  const out = tagNewsletterBlocks(blocks, "weihnachten-2026", ["tuttenbrocksee.com"]);
+  assert.deepEqual(out, [
+    {
+      type: "offers",
+      items: [
+        { title: "a", url: "https://www.tuttenbrocksee.com/shop?utm_source=newsletter&utm_medium=email&utm_campaign=weihnachten-2026" },
+        { title: "b", url: "https://anny.co/x" },
+        { title: "c" },
+      ],
+    },
+    { type: "box", title: "Abo", label: "Ansehen", url: "https://tuttenbrocksee.com/wakeboard?utm_source=newsletter&utm_medium=email&utm_campaign=weihnachten-2026" },
+    { type: "box", title: "ohne Taste" },
+  ]);
+});

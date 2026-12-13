@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowDown, ArrowUp, Copy, Eye, Heading, Image as ImageIcon, Loader2, Minus, MousePointerClick,
-  Plus, Save, Send, Trash2, Type, Upload, X, type LucideIcon,
+  ArrowDown, ArrowUp, Copy, Eye, Heading, Image as ImageIcon, LayoutGrid, ListOrdered, Loader2, Megaphone, Minus,
+  MousePointerClick, Plus, Save, Send, Trash2, Type, Upload, X, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,8 +19,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleChip, ToggleChipGroup } from "@/components/ui/toggle-chip";
 import {
-  BLOCK_LABEL, BLOCK_TYPES, forceColorScheme, isHttpsUrl, isLinkUrl, parseBlocks, renderNewsletterHtml,
-  type NewsletterBlock, type NewsletterBlockType, type NewsletterBrand,
+  BLOCK_LABEL, BLOCK_TYPES, MAX_OFFERS, MAX_STEPS, MIN_STEPS, forceColorScheme, isHttpsUrl, isLinkUrl, parseBlocks,
+  renderNewsletterHtml, type NewsletterBlock, type NewsletterBlockType, type NewsletterBrand,
 } from "@/lib/newsletter/blocks";
 
 const BLOCK_ICON: Record<NewsletterBlockType, LucideIcon> = {
@@ -28,8 +28,22 @@ const BLOCK_ICON: Record<NewsletterBlockType, LucideIcon> = {
   text: Type,
   image: ImageIcon,
   button: MousePointerClick,
+  offers: LayoutGrid,
+  steps: ListOrdered,
+  box: Megaphone,
   divider: Minus,
 };
+
+/** Kachel (Angebote) oder Schritt im Editor, alle Felder als Text. */
+interface EditItem {
+  key: number;
+  title: string;
+  text: string;
+  image: string;
+  alt: string;
+  label: string;
+  url: string;
+}
 
 /** Baustein im Editor: alle Felder als Text, damit halbe Eingaben stehen bleiben. */
 interface EditBlock {
@@ -40,34 +54,67 @@ interface EditBlock {
   alt: string;
   link: string;
   label: string;
+  /** Dachzeile (Überschrift, Hinweis-Box). */
+  kicker: string;
+  /** Überschrift der Hinweis-Box. */
+  title: string;
+  /** Kacheln (Angebote) oder Schritte. */
+  items: EditItem[];
 }
 
 let nextKey = 1;
 
+const emptyItem = (): EditItem => ({ key: nextKey++, title: "", text: "", image: "", alt: "", label: "", url: "" });
+
+function emptyBlock(type: NewsletterBlockType): EditBlock {
+  const items = type === "offers" ? [emptyItem(), emptyItem()] : type === "steps" ? [emptyItem(), emptyItem(), emptyItem()] : [];
+  return { key: nextKey++, type, text: "", url: "", alt: "", link: "", label: "", kicker: "", title: "", items };
+}
+
 function toEdit(b: NewsletterBlock): EditBlock {
-  const base = { key: nextKey++, type: b.type, text: "", url: "", alt: "", link: "", label: "" };
+  const base = emptyBlock(b.type);
   switch (b.type) {
     case "heading":
+      return { ...base, text: b.text, kicker: b.kicker ?? "" };
     case "text":
       return { ...base, text: b.text };
     case "image":
       return { ...base, url: b.url, alt: b.alt ?? "", link: b.link ?? "" };
     case "button":
       return { ...base, label: b.label, url: b.url };
+    case "offers":
+      return {
+        ...base,
+        items: b.items.map((o) => ({ ...emptyItem(), title: o.title, text: o.text ?? "", image: o.image ?? "", alt: o.alt ?? "", label: o.label ?? "", url: o.url ?? "" })),
+      };
+    case "steps":
+      return { ...base, items: b.items.map((st) => ({ ...emptyItem(), title: st.title, text: st.text ?? "" })) };
+    case "box":
+      return { ...base, kicker: b.kicker ?? "", title: b.title, text: b.text ?? "", label: b.label ?? "", url: b.url ?? "" };
     default:
       return base;
   }
 }
 
-function fromEdit(b: EditBlock): Record<string, string> {
+function fromEdit(b: EditBlock): Record<string, unknown> {
   switch (b.type) {
     case "heading":
+      return { type: "heading", text: b.text, kicker: b.kicker };
     case "text":
       return { type: b.type, text: b.text };
     case "image":
       return { type: "image", url: b.url.trim(), alt: b.alt, link: b.link.trim() };
     case "button":
       return { type: "button", label: b.label, url: b.url.trim() };
+    case "offers":
+      return {
+        type: "offers",
+        items: b.items.map((o) => ({ title: o.title, text: o.text, image: o.image.trim(), alt: o.alt, label: o.label, url: o.url.trim() })),
+      };
+    case "steps":
+      return { type: "steps", items: b.items.map((st) => ({ title: st.title, text: st.text })) };
+    case "box":
+      return { type: "box", kicker: b.kicker, title: b.title, text: b.text, label: b.label, url: b.url.trim() };
     default:
       return { type: "divider" };
   }
@@ -77,8 +124,34 @@ function fromEdit(b: EditBlock): Record<string, string> {
 function previewBlock(b: EditBlock): NewsletterBlock | null {
   switch (b.type) {
     case "heading":
+      return b.text.trim() ? { type: "heading", text: b.text.trim(), ...(b.kicker.trim() ? { kicker: b.kicker.trim() } : {}) } : null;
     case "text":
       return b.text.trim() ? { type: b.type, text: b.text.trim() } : null;
+    case "offers": {
+      const items = b.items
+        .filter((o) => o.title.trim())
+        .map((o) => ({
+          title: o.title.trim(),
+          ...(o.text.trim() ? { text: o.text.trim() } : {}),
+          ...(isHttpsUrl(o.image.trim()) ? { image: o.image.trim(), alt: o.alt } : {}),
+          ...(o.url.trim() ? { url: isLinkUrl(o.url.trim()) ? o.url.trim() : "#", label: o.label.trim() } : {}),
+        }));
+      return items.length ? { type: "offers", items } : null;
+    }
+    case "steps": {
+      const items = b.items.filter((st) => st.title.trim()).map((st) => ({ title: st.title.trim(), ...(st.text.trim() ? { text: st.text.trim() } : {}) }));
+      return items.length ? { type: "steps", items } : null;
+    }
+    case "box":
+      return b.title.trim()
+        ? {
+            type: "box",
+            title: b.title.trim(),
+            ...(b.kicker.trim() ? { kicker: b.kicker.trim() } : {}),
+            ...(b.text.trim() ? { text: b.text.trim() } : {}),
+            ...(b.label.trim() ? { label: b.label.trim(), url: isLinkUrl(b.url.trim()) ? b.url.trim() : "#" } : {}),
+          }
+        : null;
     case "image":
       return isHttpsUrl(b.url.trim())
         ? { type: "image", url: b.url.trim(), alt: b.alt, ...(isLinkUrl(b.link.trim()) ? { link: b.link.trim() } : {}) }
@@ -206,8 +279,15 @@ export function CampaignEditor({
       next.splice(index + dir, 0, b);
       return next;
     });
-  const add = (type: NewsletterBlockType) =>
-    setBlocks((list) => [...list, { key: nextKey++, type, text: "", url: "", alt: "", link: "", label: "" }]);
+  const add = (type: NewsletterBlockType) => setBlocks((list) => [...list, emptyBlock(type)]);
+  const updateItem = (key: number, itemKey: number, patch: Partial<EditItem>) =>
+    setBlocks((list) =>
+      list.map((b) => (b.key === key ? { ...b, items: b.items.map((it) => (it.key === itemKey ? { ...it, ...patch } : it)) } : b)),
+    );
+  const addItem = (key: number) =>
+    setBlocks((list) => list.map((b) => (b.key === key ? { ...b, items: [...b.items, emptyItem()] } : b)));
+  const removeItem = (key: number, itemKey: number) =>
+    setBlocks((list) => list.map((b) => (b.key === key ? { ...b, items: b.items.filter((it) => it.key !== itemKey) } : b)));
 
   /** Speichert, wenn nötig. Wirft mit Meldung, wenn es nicht klappt. */
   async function persist(): Promise<void> {
@@ -408,7 +488,132 @@ export function CampaignEditor({
                       </Button>
                     </div>
                     {b.type === "heading" && (
-                      <Input aria-label={`Überschrift ${i + 1}`} value={b.text} maxLength={200} onChange={(e) => update(b.key, { text: e.target.value })} className="max-sm:h-11" />
+                      <div className="space-y-2">
+                        <Input aria-label={`Überschrift ${i + 1}`} value={b.text} maxLength={200} onChange={(e) => update(b.key, { text: e.target.value })} className="max-sm:h-11" />
+                        <div className="space-y-1">
+                          <Label htmlFor={`${id}-kicker`} className="text-xs">Dachzeile darüber (optional)</Label>
+                          <Input id={`${id}-kicker`} value={b.kicker} maxLength={60} placeholder="z. B. Unterm Baum beliebt" onChange={(e) => update(b.key, { kicker: e.target.value })} className="max-sm:h-11" />
+                        </div>
+                      </div>
+                    )}
+                    {b.type === "offers" && (
+                      <div className="space-y-2">
+                        {b.items.map((o, k) => {
+                          const iid = `${id}-o${o.key}`;
+                          return (
+                            <div key={o.key} className="space-y-2 rounded-xl border border-border/60 p-2.5">
+                              <div className="flex items-center gap-2">
+                                <span className="min-w-0 flex-1 text-xs font-medium text-muted-foreground">Kachel {k + 1}</span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Kachel ${k + 1} von Angebote ${i + 1} entfernen`}
+                                  disabled={b.items.length <= 1}
+                                  onClick={() => removeItem(b.key, o.key)}
+                                  className="hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </div>
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                  <Label htmlFor={`${iid}-title`} className="text-xs">Titel</Label>
+                                  <Input id={`${iid}-title`} value={o.title} maxLength={80} onChange={(e) => updateItem(b.key, o.key, { title: e.target.value })} className="max-sm:h-11" />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label htmlFor={`${iid}-text`} className="text-xs">Zeile darunter (z. B. Preis)</Label>
+                                  <Input id={`${iid}-text`} value={o.text} maxLength={300} onChange={(e) => updateItem(b.key, o.key, { text: e.target.value })} className="max-sm:h-11" />
+                                </div>
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`${iid}-image`} className="text-xs">Bild (optional, am besten quadratisch)</Label>
+                                <ImageUrlField id={`${iid}-image`} index={i + 1} uploadLabel={`Bild für Kachel ${k + 1} hochladen`} value={o.image} onChange={(url) => updateItem(b.key, o.key, { image: url })} />
+                              </div>
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <div className="space-y-1">
+                                  <Label htmlFor={`${iid}-alt`} className="text-xs">Bildbeschreibung</Label>
+                                  <Input id={`${iid}-alt`} value={o.alt} maxLength={200} onChange={(e) => updateItem(b.key, o.key, { alt: e.target.value })} className="max-sm:h-11" />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label htmlFor={`${iid}-label`} className="text-xs">Link-Text</Label>
+                                  <Input id={`${iid}-label`} value={o.label} maxLength={40} placeholder="Ansehen" onChange={(e) => updateItem(b.key, o.key, { label: e.target.value })} className="max-sm:h-11" />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label htmlFor={`${iid}-url`} className="text-xs">Link (https)</Label>
+                                  <Input id={`${iid}-url`} value={o.url} spellCheck={false} onChange={(e) => updateItem(b.key, o.key, { url: e.target.value })} className="max-sm:h-11" />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {b.items.length < MAX_OFFERS && (
+                          <Button type="button" variant="outline" size="sm" onClick={() => addItem(b.key)} className="max-sm:h-11">
+                            <Plus className="h-3.5 w-3.5" />
+                            Kachel
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {b.type === "steps" && (
+                      <div className="space-y-2">
+                        {b.items.map((st, k) => {
+                          const iid = `${id}-s${st.key}`;
+                          return (
+                            <div key={st.key} className="flex items-start gap-2">
+                              <span className="mt-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums" aria-hidden>
+                                {k + 1}
+                              </span>
+                              <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+                                <Input id={`${iid}-title`} aria-label={`Schritt ${k + 1}: Titel`} placeholder="Titel" value={st.title} maxLength={80} onChange={(e) => updateItem(b.key, st.key, { title: e.target.value })} className="max-sm:h-11" />
+                                <Input id={`${iid}-text`} aria-label={`Schritt ${k + 1}: Text`} placeholder="Ein Satz dazu" value={st.text} maxLength={300} onChange={(e) => updateItem(b.key, st.key, { text: e.target.value })} className="max-sm:h-11" />
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Schritt ${k + 1} entfernen`}
+                                disabled={b.items.length <= MIN_STEPS}
+                                onClick={() => removeItem(b.key, st.key)}
+                                className="hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          );
+                        })}
+                        {b.items.length < MAX_STEPS && (
+                          <Button type="button" variant="outline" size="sm" onClick={() => addItem(b.key)} className="max-sm:h-11">
+                            <Plus className="h-3.5 w-3.5" />
+                            Schritt
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {b.type === "box" && (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor={`${id}-kicker`} className="text-xs">Dachzeile (optional)</Label>
+                            <Input id={`${id}-kicker`} value={b.kicker} maxLength={60} onChange={(e) => update(b.key, { kicker: e.target.value })} className="max-sm:h-11" />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`${id}-title`} className="text-xs">Überschrift</Label>
+                            <Input id={`${id}-title`} value={b.title} maxLength={120} onChange={(e) => update(b.key, { title: e.target.value })} className="max-sm:h-11" />
+                          </div>
+                        </div>
+                        <Textarea aria-label={`Hinweis-Box ${i + 1}: Text`} value={b.text} maxLength={1000} rows={3} onChange={(e) => update(b.key, { text: e.target.value })} />
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor={`${id}-label`} className="text-xs">Taste (optional)</Label>
+                            <Input id={`${id}-label`} value={b.label} maxLength={60} onChange={(e) => update(b.key, { label: e.target.value })} className="max-sm:h-11" />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`${id}-url`} className="text-xs">Ziel der Taste (https)</Label>
+                            <Input id={`${id}-url`} value={b.url} spellCheck={false} onChange={(e) => update(b.key, { url: e.target.value })} className="max-sm:h-11" />
+                          </div>
+                        </div>
+                      </div>
                     )}
                     {b.type === "text" && (
                       <Textarea aria-label={`Text ${i + 1}`} value={b.text} maxLength={5000} rows={5} onChange={(e) => update(b.key, { text: e.target.value })} />
@@ -621,7 +826,20 @@ async function uploadBody(file: File): Promise<Blob> {
  * Adresse eines Bildes, eingetippt oder hochgeladen. Der Server speichert
  * hochgeladene Bilder als JPEG (oder PNG mit Transparenz) und liefert die Adresse.
  */
-function ImageUrlField({ id, index, value, onChange }: { id: string; index: number; value: string; onChange: (url: string) => void }) {
+function ImageUrlField({
+  id,
+  index,
+  value,
+  onChange,
+  uploadLabel,
+}: {
+  id: string;
+  index: number;
+  value: string;
+  onChange: (url: string) => void;
+  /** Vorlesetext der Taste, leer: „Bild <index> hochladen“. */
+  uploadLabel?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -665,7 +883,7 @@ function ImageUrlField({ id, index, value, onChange }: { id: string; index: numb
             if (file) void upload(file);
           }}
         />
-        <Button type="button" variant="outline" aria-label={`Bild ${index} hochladen`} disabled={busy} onClick={() => input.current?.click()} className="max-sm:h-11 sm:shrink-0">
+        <Button type="button" variant="outline" aria-label={uploadLabel ?? `Bild ${index} hochladen`} disabled={busy} onClick={() => input.current?.click()} className="max-sm:h-11 sm:shrink-0">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           {busy ? "Lädt hoch…" : "Hochladen"}
         </Button>

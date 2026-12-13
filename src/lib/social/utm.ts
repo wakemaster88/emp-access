@@ -79,8 +79,8 @@ const LINK_RE = /\[([^\]\n]{1,200})\]\(([^)\s]{1,2000})\)/g;
 
 /**
  * Bausteine einer Aussendung mit Kampagnen-Zusatz an Links zur eigenen
- * Website (`hosts`, ohne „www.“). Tasten, Bild-Links und [Text](Links) im
- * Fließtext; andere Seiten, Links mit utm_ und /nl/… bleiben unverändert.
+ * Website (`hosts`, ohne „www.“). Tasten, Bild-Links, Angebote, Hinweis-Box
+ * und [Text](Links) im Fließtext; andere Seiten, Links mit utm_ und /nl/… bleiben unverändert.
  */
 export function tagNewsletterBlocks(blocks: NewsletterBlock[], slug: string, hostList: Array<string | null | undefined>): NewsletterBlock[] {
   const hosts = new Set(hostList.filter((h): h is string => !!h));
@@ -93,6 +93,10 @@ export function tagNewsletterBlocks(blocks: NewsletterBlock[], slug: string, hos
         return b.link ? { ...b, link: tag(b.link, hosts, slug) } : b;
       case "text":
         return { ...b, text: b.text.replace(LINK_RE, (_m, label: string, url: string) => `[${label}](${tag(url, hosts, slug)})`) };
+      case "offers":
+        return { ...b, items: b.items.map((o) => (o.url ? { ...o, url: tag(o.url, hosts, slug) } : o)) };
+      case "box":
+        return b.url ? { ...b, url: tag(b.url, hosts, slug) } : b;
       default:
         return b;
     }
