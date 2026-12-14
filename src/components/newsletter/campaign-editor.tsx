@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleChip, ToggleChipGroup } from "@/components/ui/toggle-chip";
 import {
   BLOCK_LABEL, BLOCK_TYPES, MAX_OFFERS, MAX_STEPS, MIN_STEPS, forceColorScheme, isHttpsUrl, isLinkUrl, parseBlocks,
-  renderNewsletterHtml, type NewsletterBlock, type NewsletterBlockType, type NewsletterBrand,
+  campaignBrand, isHexColor, newsletterColors, renderNewsletterHtml, type NewsletterBlock, type NewsletterBlockType, type NewsletterBrand,
 } from "@/lib/newsletter/blocks";
 
 const BLOCK_ICON: Record<NewsletterBlockType, LucideIcon> = {
@@ -167,6 +167,8 @@ export interface EditorCampaign {
   id: number;
   subject: string;
   preheader: string;
+  /** Eigene Hauptfarbe (#RRGGBB); leer: Farbe aus den Einstellungen. */
+  brandColor: string;
   blocks: NewsletterBlock[];
   /** Empfänger-Gruppen; leer: alle angemeldeten. */
   groupIds: number[];
@@ -180,8 +182,8 @@ export interface EditorGroup {
 }
 
 const sortIds = (ids: number[]) => [...ids].sort((a, b) => a - b);
-const snapshot = (p: { subject: string; preheader: string; blocks: unknown; groupIds: number[] }) =>
-  JSON.stringify({ s: p.subject, p: p.preheader, b: p.blocks, g: sortIds(p.groupIds) });
+const snapshot = (p: { subject: string; preheader: string; brandColor: string; blocks: unknown; groupIds: number[] }) =>
+  JSON.stringify({ s: p.subject, p: p.preheader, c: p.brandColor.toLowerCase(), b: p.blocks, g: sortIds(p.groupIds) });
 
 /** Entwurf bearbeiten: Bausteine links, Vorschau rechts, Testmail und Senden. */
 export function CampaignEditor({
@@ -209,12 +211,19 @@ export function CampaignEditor({
   const router = useRouter();
   const [subject, setSubject] = useState(campaign.subject);
   const [preheader, setPreheader] = useState(campaign.preheader);
+  const [brandColor, setBrandColor] = useState(campaign.brandColor);
   const [blocks, setBlocks] = useState<EditBlock[]>(() => campaign.blocks.map(toEdit));
   const [groupIds, setGroupIds] = useState<number[]>(() => campaign.groupIds.filter((id) => groups.some((g) => g.id === id)));
   const [activeCount, setActiveCount] = useState(recipientCount);
   const [counting, setCounting] = useState(false);
   const [savedJson, setSavedJson] = useState(() =>
-    snapshot({ subject: campaign.subject, preheader: campaign.preheader, blocks: campaign.blocks.map(toEdit).map(fromEdit), groupIds: campaign.groupIds }),
+    snapshot({
+      subject: campaign.subject,
+      preheader: campaign.preheader,
+      brandColor: campaign.brandColor,
+      blocks: campaign.blocks.map(toEdit).map(fromEdit),
+      groupIds: campaign.groupIds,
+    }),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -226,10 +235,25 @@ export function CampaignEditor({
   const [sendOpen, setSendOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const payload = { subject: subject.trim(), preheader: preheader.trim(), blocks: blocks.map(fromEdit), groupIds: sortIds(groupIds) };
+  const payload = {
+    subject: subject.trim(),
+    preheader: preheader.trim(),
+    brandColor: brandColor.trim(),
+    blocks: blocks.map(fromEdit),
+    groupIds: sortIds(groupIds),
+  };
   const dirty = snapshot(payload) !== savedJson;
   const check = parseBlocks(payload.blocks);
-  const problem = !payload.subject ? "Betreff fehlt" : "error" in check ? check.error : null;
+  const colorOk = !payload.brandColor || isHexColor(payload.brandColor);
+  const problem = !payload.subject
+    ? "Betreff fehlt"
+    : !colorOk
+      ? "Farbe: als #RRGGBB, z. B. #b91c1c"
+      : "error" in check
+        ? check.error
+        : null;
+  const mailBrand = useMemo(() => campaignBrand(brand, colorOk ? payload.brandColor : null), [brand, colorOk, payload.brandColor]);
+  const standardColor = newsletterColors(brand).color;
   const groupKey = payload.groupIds.join(",");
   const audience = groupIds.length
     ? groups.filter((g) => groupIds.includes(g.id)).map((g) => g.name).join(", ")
@@ -262,12 +286,12 @@ export function CampaignEditor({
   const html = useMemo(
     () =>
       renderNewsletterHtml(blocks.map(previewBlock).filter((b): b is NewsletterBlock => !!b), {
-        brand,
+        brand: mailBrand,
         preheader,
         unsubscribeUrl: "#",
         reason,
       }),
-    [blocks, brand, preheader, reason],
+    [blocks, mailBrand, preheader, reason],
   );
 
   const update = (key: number, patch: Partial<EditBlock>) =>
@@ -457,6 +481,26 @@ export function CampaignEditor({
                 onChange={(e) => setPreheader(e.target.value)}
                 className="max-sm:h-11"
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nl-color">Farbe dieser Aussendung (optional)</Label>
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="h-9 w-9 shrink-0 rounded-md border max-sm:h-11 max-sm:w-11"
+                  style={{ backgroundColor: newsletterColors(mailBrand).color }}
+                />
+                <Input
+                  id="nl-color"
+                  value={brandColor}
+                  maxLength={7}
+                  placeholder={`Leer: ${standardColor} aus den Einstellungen`}
+                  onChange={(e) => setBrandColor(e.target.value)}
+                  aria-invalid={!colorOk}
+                  className="max-sm:h-11"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">Tasten, Links, Dachzeilen und Hinweis-Box, als #RRGGBB, z. B. #b91c1c für Weihnachtsrot.</p>
             </div>
 
             <div className="space-y-2">
@@ -915,6 +959,7 @@ export function CopyCampaignButton({ campaign }: { campaign: EditorCampaign }) {
               body: JSON.stringify({
                 subject: campaign.subject,
                 preheader: campaign.preheader,
+                brandColor: campaign.brandColor,
                 blocks: campaign.blocks,
                 groupIds: campaign.groupIds,
               }),

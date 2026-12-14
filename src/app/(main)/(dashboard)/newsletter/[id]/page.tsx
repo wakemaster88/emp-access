@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Notice } from "@/components/ui/notice";
 import { StatCard } from "@/components/ui/stat-card";
 import { AutoRefresh } from "@/components/rider/auto-refresh";
-import { linkLabels, renderNewsletterHtml } from "@/lib/newsletter/blocks";
+import { campaignBrand, linkLabels, renderNewsletterHtml } from "@/lib/newsletter/blocks";
 import { campaignBlocks, loadSendContext, sendBlocks } from "@/lib/newsletter/service";
 import { loadGroupRows, recipientsWhere } from "@/lib/newsletter/groups";
 import { campaignStats, chartHours, engagementSummary, opensByHour, percent } from "@/lib/newsletter/stats";
@@ -75,7 +75,14 @@ export default async function NewsletterCampaignPage({ params }: { params: Promi
   const status = campaign.status as CampaignStatus;
   const blocks = campaignBlocks(campaign.blocks);
   const reason = reasonLine(ctx.accountName);
-  const editorCampaign = { id: campaign.id, subject: campaign.subject, preheader: campaign.preheader ?? "", blocks, groupIds };
+  const editorCampaign = {
+    id: campaign.id,
+    subject: campaign.subject,
+    preheader: campaign.preheader ?? "",
+    brandColor: campaign.brandColor ?? "",
+    blocks,
+    groupIds,
+  };
 
   const social = campaign.socialCampaign;
   const back = (
@@ -147,7 +154,12 @@ export default async function NewsletterCampaignPage({ params }: { params: Promi
     return { label: `${weekday} ${hour}`, title: `${dayFmt.format(b.start)}, ${hour}–${(hour + 1) % 24} Uhr`, count: b.count };
   });
   const running = status === "QUEUED" || status === "SENDING";
-  const html = renderNewsletterHtml(blocks, { brand: ctx.brand, preheader: campaign.preheader, unsubscribeUrl: "#", reason });
+  const html = renderNewsletterHtml(blocks, {
+    brand: campaignBrand(ctx.brand, campaign.brandColor),
+    preheader: campaign.preheader,
+    unsubscribeUrl: "#",
+    reason,
+  });
   const when =
     status === "SENT"
       ? `Versendet ${berlinDateTime(campaign.finishedAt)}`

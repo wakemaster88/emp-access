@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  confirmMailBlocks, forceColorScheme, inlineHtml, inlineText, isLinkUrl, parseBlocks, renderNewsletterHtml, renderNewsletterText, textOn,
+  campaignBrand, confirmMailBlocks, forceColorScheme, inlineHtml, inlineText, isLinkUrl, parseBlocks, renderNewsletterHtml, renderNewsletterText, textOn,
 } from "./blocks";
 import { publicPageHtml } from "./public-page";
 
@@ -238,4 +238,18 @@ test("renderNewsletterText: neue Bausteine als lesbarer Text", () => {
   assert.match(text, /SUP\n16 €\nAnsehen: https:\/\/a\.de\/s/);
   assert.match(text, /1\. Aussuchen: online\n2\. Freuen/);
   assert.match(text, /ABO\nAnsehen: https:\/\/a\.de\/abo/);
+});
+
+test("campaignBrand: eigene Farbe der Aussendung, sonst Einstellungen", () => {
+  const brand = { accountName: "Tuttenbrocksee", color: "#1a6d73", accentColor: "#fbbf24", logoUrl: "https://example.com/logo.png" };
+  assert.deepEqual(campaignBrand(brand, "#B91C1C"), { ...brand, color: "#b91c1c" });
+  assert.equal(campaignBrand(brand, null), brand);
+  assert.equal(campaignBrand(brand, ""), brand);
+  assert.equal(campaignBrand(brand, "rot"), brand);
+  const html = renderNewsletterHtml([{ type: "button", label: "Gutschein", url: "https://example.com" }], {
+    brand: campaignBrand(brand, "#b91c1c"),
+  });
+  assert.match(html, /background:#b91c1c/);
+  assert.doesNotMatch(html, /background:#1a6d73/);
+  assert.match(html, /#fbbf24/);
 });

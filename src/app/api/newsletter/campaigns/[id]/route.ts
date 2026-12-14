@@ -19,7 +19,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
   }
   const r = await auth.db.newsletterCampaign.updateMany({
     where: { id, accountId: auth.accountId, status: "DRAFT" },
-    data: { subject: parsed.subject, preheader: parsed.preheader, blocks: parsed.blocks, groupIds },
+    data: { subject: parsed.subject, preheader: parsed.preheader, brandColor: parsed.brandColor, blocks: parsed.blocks, groupIds },
   });
   if (r.count === 0) return NextResponse.json({ error: "Nur Entwürfe lassen sich ändern" }, { status: 409 });
   return NextResponse.json({ ok: true });

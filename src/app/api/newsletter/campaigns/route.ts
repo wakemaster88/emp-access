@@ -15,6 +15,7 @@ export async function POST(request: NextRequest) {
       accountId: auth.accountId,
       subject: parsed.subject,
       preheader: parsed.preheader,
+      brandColor: parsed.brandColor,
       blocks: parsed.blocks,
       groupIds,
       createdBy: auth.userName || auth.userEmail,
