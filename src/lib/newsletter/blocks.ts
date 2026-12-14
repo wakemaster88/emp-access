@@ -369,6 +369,14 @@ function mixWhite(hex: string, share: number): string {
     .join("")}`;
 }
 
+/**
+ * Marke einer Aussendung: Hat sie eine eigene Hauptfarbe (z. B. Weihnachtsrot),
+ * gilt die, sonst die Farbe aus den Einstellungen. Akzent, Logo und Fuß bleiben.
+ */
+export function campaignBrand(brand: NewsletterBrand, campaignColor: string | null | undefined): NewsletterBrand {
+  return isHexColor(campaignColor) ? { ...brand, color: campaignColor.toLowerCase() } : brand;
+}
+
 /** Farben der Mail und der öffentlichen Seiten aus den Einstellungen. */
 export function newsletterColors(brand: NewsletterBrand | null | undefined): { color: string; onColor: string; accent: string } {
   const color = hexOr(brand?.color, NEWSLETTER_DEFAULT_COLOR);

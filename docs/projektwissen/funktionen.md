@@ -517,6 +517,11 @@ IAM liegen in `eu-north-1`, Vercel hat `SES_REGION=eu-north-1`. Frankfurt
   Gelb `#fbbf24`, Logo aus den E-Mail-Einstellungen. Die Brand-Farbe der
   übrigen Mails (`EmailConfig.brandColor`) gilt für den Newsletter nicht mehr.
   Schriftfarbe auf Tasten je nach Helligkeit (`textOn`).
+- Eigene Hauptfarbe je Aussendung (`NewsletterCampaign.brandColor`, Editor
+  „Farbe dieser Aussendung“), z. B. Weihnachtsrot `#b91c1c`. Ersetzt nur die
+  Hauptfarbe (Tasten, Links, Dachzeilen, Hinweis-Box), Akzent und Logo bleiben
+  (`campaignBrand` in `blocks.ts`). Leer: Farbe aus den Einstellungen. Gilt für
+  Vorschau, Testmail und Versand; „Als neuen Entwurf kopieren“ übernimmt sie.
 - Logo Tuttenbrocksee als PNG unter `public/brand/tuttenbrocksee-logo.png`
   (aus dem WebP der Website, Hintergrund transparent): Webp zeigt Outlook nicht.
 - Seiten Bestätigen/Abmelden (`public-page.ts`) im selben Stil, nur hell.

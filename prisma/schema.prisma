@@ -5133,6 +5133,9 @@ model NewsletterCampaign {
   /// Vorschauzeile im Postfach.
   preheader   String?
   blocks      Json             @default("[]")
+  /// Eigene Hauptfarbe dieser Aussendung (#RRGGBB), z. B. Weihnachtsrot.
+  /// Leer: Farbe aus den Newsletter-Einstellungen.
+  brandColor  String?
   /// Empfänger-Gruppen (NewsletterGroup.id). Leer: alle angemeldeten.
   groupIds    Int[]            @default([])
   /// "DRAFT" | "QUEUED" | "SENDING" | "SENT" | "CANCELLED"

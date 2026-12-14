@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeEmail } from "@/lib/day-guest";
 import { appOrigin } from "@/lib/rider-invite";
 import {
-  confirmMailBlocks, parseBlocks, renderNewsletterHtml, renderNewsletterText, unsubscribeMailBlocks,
+  campaignBrand, confirmMailBlocks, parseBlocks, renderNewsletterHtml, renderNewsletterText, unsubscribeMailBlocks,
   type NewsletterBlock, type NewsletterBrand,
 } from "./blocks";
 import { buildRawMail } from "./mime";
@@ -357,7 +357,14 @@ export function sendBlocks(
  */
 function renderFor(
   ctx: SendContext,
-  campaign: { id: number; preheader: string | null; blocks: unknown; socialCampaign?: LinkedSocialCampaign; tracked?: boolean },
+  campaign: {
+    id: number;
+    preheader: string | null;
+    brandColor?: string | null;
+    blocks: unknown;
+    socialCampaign?: LinkedSocialCampaign;
+    tracked?: boolean;
+  },
   subscriberId: number,
   source: string | null = null,
 ): { html: string; text: string; unsubscribeUrl: string } {
@@ -369,7 +376,7 @@ function renderFor(
   });
   const unsubscribeUrl = unsubscribeLink(ctx.base, token);
   const render = {
-    brand: ctx.brand,
+    brand: campaignBrand(ctx.brand, campaign.brandColor),
     preheader: campaign.preheader,
     unsubscribeUrl,
     reason: reasonLine(ctx.accountName, source),
@@ -396,7 +403,14 @@ function renderFor(
  */
 export async function sendTestMail(
   accountId: number,
-  campaign: { id: number; subject: string; preheader: string | null; blocks: unknown; socialCampaign?: LinkedSocialCampaign },
+  campaign: {
+    id: number;
+    subject: string;
+    preheader: string | null;
+    brandColor?: string | null;
+    blocks: unknown;
+    socialCampaign?: LinkedSocialCampaign;
+  },
   recipients: string[],
 ): Promise<{ sent: string[]; failed: Array<{ to: string; error: string }> }> {
   const ctx = await loadSendContext(accountId);
@@ -561,7 +575,8 @@ export async function runNewsletterTick(budgetMs = 45_000, now: Date = new Date(
   const campaigns = await prisma.newsletterCampaign.findMany({
     where: { status: { in: ["QUEUED", "SENDING"] } },
     select: {
-      id: true, accountId: true, status: true, subject: true, preheader: true, blocks: true, lastErrorAt: true, tracked: true,
+      id: true, accountId: true, status: true, subject: true, preheader: true, brandColor: true, blocks: true, lastErrorAt: true,
+      tracked: true,
       socialCampaign: { select: { slug: true, landingUrl: true } },
     },
     orderBy: { queuedAt: "asc" },
