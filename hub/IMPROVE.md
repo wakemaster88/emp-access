@@ -2009,3 +2009,36 @@ Aaron zu den offenen Punkten des Eintrags davor: Bildmodell umstellen ja; Bewohn
 
 - Die übrigen Punkte des Eintrags davor (Nachtgrenze für Eingestempelte, Aufbewahrung des Hub-Logs): unverändert.
 - `HUB_AGENT_VISION_NUM_PREDICT` als Sicherheitsnetz erst setzen, wenn die Zeitzeilen der Instruct-Ausgabe eine Woche vorliegen.
+
+## 2026-12-23 (Wochenvergleich zum Bildmodell ohne Denkschritt; „unauffällig“ gilt nicht, wenn der Satz des Bildmodells eine Person nennt)
+
+Der Wochenvergleich, den der Eintrag vom 08.12. als Messpunkt nennt, und die Entscheidung des Betreibers zu seinem einen Befund (Frage vom 15.12., Antwort am 23.12.: nachschärfen).
+
+**Befund**
+
+- Zeit: Auslöser bis Urteil im Median 6,9 s statt 45,9 s, neun von zehn unter 11,9 s statt 87,6 s, Höchstwert 24,6 s statt 160,8 s; kein Urteil später als 30 s (vorher 62 %). Übersicht je Aufruf 6,5 s statt 17,4 s, Nahaufnahme 3,4 s statt 42,3 s, Antwort 83 statt 837 Token. Kein Denktext, kein `done_reason length`, kein Modellfehler. Grundlage: 266 Bewertungen in 6,5 Tagen nach der Umstellung gegen 336 in 3,3 Tagen davor. Das Modell bleibt.
+- Personen-Alarme 8 statt 27 je Tag. Das liegt am Betrieb (davor ein Veranstaltungswochenende, danach kaum Eingestempelte: 137 statt 596 Personen-Signale je Tag), nicht am Modell: 51 von 64 Personen-Prüfungen endeten als Alarm.
+- Die eine Schwäche: Das Modell meldet gelegentlich `auffaellig: false` und beschreibt im selben Satz jemanden auf dem Gelände oder am Zaun. In 350 Urteilen „unauffällig“ aus 18 Tagen (beide Ausgaben des Modells, 236 verschiedene Sätze) nennen 119 Sätze ein Personen-Wort: 87 sagen, dass niemand da ist, 32 beschreiben eine Person. Von diesen 32 Bewertungen liefen 21 weiter, weil die Gesichtserkennung ein Gesicht gemeldet hatte. 11 endeten als „unauffällig“: 7 nach einem Personen-Signal am Tag, 4 nach einem Fahrzeug-Signal in der Nacht, alle an derselben Kamera und mit fast demselben Satz („Eine Person ist an einem Zaun im rechten Bildbereich zu sehen, die sich dort aufhält.“). Die alte Ausgabe hatte den Widerspruch auch (9 der 32).
+
+**Änderungen**
+
+- `describesPerson` (neu, `agent/sentinel-text-rules.ts`, reine Logik): liest den Satz des Bildmodells. Ein Personen-Wort zählt, solange der Satz nicht sagt, dass niemand da ist. Eine Verneinung davor („keine Personen, Fahrzeuge oder …“, „ohne Personen“, „frei von“, „ob Personen …“, „0 Personen“) gilt bis zum Satzende; aufgehoben wird sie nur von einem Gegensatz („aber“, „nur“, „außer“), einem Zahlwort in der Mehrzahl oder einem neuen Teilsatz mit eigenem Verb. Eine Verneinung danach zählt ebenso („Eine Person oder ein Fahrzeug ist nicht auf dem Gelände zu sehen“, „Personen: keine“). Im Zweifel für die Verneinung: Was die Regel nicht erkennt, bleibt „unauffällig“.
+- `afterCalm` (`sentinel-rules.ts`): neuer Ausgang `beschreibung`, bei jedem Auslöser und zu jeder Stunde, hinter Tracker, Gesicht und „offen“. `sentinel.ts`: Die Bewertung läuft dann weiter wie bei einem auffälligen Bild. Personen-Signal: Tracker-Gegencheck, Nahaufnahme, Abgleich mit Stempeln, Gesichtern und Merkliste wie immer; sieht der Tracker niemanden und gibt es kein Gesicht, bleibt es ohne Alarm. Fahrzeug-Signal: Kennzeichen-Abgleich, dann der Alarm mit dem Übersichtsbild.
+- Alarmtext: Nennt der Satz die Person selbst, bleibt er stehen (ohne „Personen-Signal der Kamera; Bildmodell zuerst: …“ davor), dazu die Zeile „Das Bildmodell nannte das Bild unauffällig, beschreibt aber eine Person.“ Das gilt auch dort, wo Gesicht oder Tracker die Bewertung schon bisher weiterlaufen ließen: Die Zeile „Das Bildmodell sah niemanden …“ stimmte in diesen 21 Fällen nicht.
+- Tests: alle 119 echten Sätze mit Personen-Wort (gegen das Log abgeglichen, Prüfsumme über alle Sätze), dazu 237 ausgedachte für Formen, die im Log noch nicht vorkamen. Einmalig außerhalb der Tests: 200.000 zufällig zusammengesetzte Sätze, keine Ausnahme und keine Endlosschleife.
+
+**Messpunkte**
+
+- Log: „Wächter: … (… erkannt): Bildmodell unauffällig (…), beschreibt aber eine Person – Bewertung läuft weiter“. Zähler `camera.sentinel_calm_person_text`, mit Kamera und Auslöser in `improve.jsonl`: zählt nur die Bewertungen, die sonst „unauffällig“ geendet hätten. Erwartung aus den 18 Tagen: rund 4 je Woche.
+- Was daraus wird: nach einem Personen-Signal „Person: ALARM – …“, „Person: kein Alarm – …“ oder „Tracker sieht keine Person (2 Bilder) – kein Alarm“, nach einem Fahrzeug-Signal „AUFFÄLLIG“. Zeigt ein Alarmbild niemanden, den Satz ansehen: Hat das Bildmodell sich geirrt, gehört der Fall zu Modell und Auftrag. Hat die Regel eine Verneinung überlesen, den Satz in die Tests aufnehmen und die Regel nachziehen.
+- Umgekehrt: Sätze mit Personen-Wort, die weiter als „unauffällig“ enden, auf Formen durchsehen, die der Regel fehlen.
+
+**Bewusst offen**
+
+- Kein Schalter. Zurück geht es, indem `afterCalm` den Ausgang `beschreibung` nicht mehr liefert.
+- Ein Fahrzeug-Signal mit beschriebener Person geht ohne Tracker-Gegencheck in den Alarm (so entschieden). Ob in den vier Nacht-Fällen jemand am Zaun stand oder das Bildmodell dort etwas für eine Person hält, zeigen erst die Alarmbilder.
+- Abbildungen („ein Plakat zeigt eine Person“), Vergleiche („ein Schatten, der wie eine Person aussieht“) und Personen außerhalb des Geländes zählen als Person: Dazu gibt es noch keinen echten Satz.
+- Wörter des Straßenverkehrs (Fußgänger, Radfahrer, Passant, Fahrer) stehen nicht in der Wortliste, weil eine Kamera die öffentliche Straße sieht.
+- Hinweis der Diagnose „Fahrzeug-Alarme ohne Auto an der Einfahrt“: Die Erkennungszone ist eine Kamera-Einstellung und bleibt beim Betreiber.
+- `HUB_AGENT_VISION_NUM_PREDICT` bleibt ungesetzt: In der Vergleichswoche endete keine Antwort der Instruct-Ausgabe am Kontextende.
+- Übrige Punkte der Einträge vom 08.12. (Nachtgrenze für Eingestempelte, Aufbewahrung des Hub-Logs): unverändert. Das Hub-Log ist seit dem 05.12. nicht wieder geleert worden.

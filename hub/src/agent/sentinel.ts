@@ -19,6 +19,11 @@
  * Kamera kein Gesicht gemeldet hat (afterCalm). Sieht der Tracker niemanden,
  * gibt es keinen Alarm nur, wenn auch die Gesichtserkennung an der Kamera
  * kein Gesicht gemeldet hat (trackerVeto).
+ * Jeder Ausloeser, auch ein Fahrzeug: „unauffaellig“ gilt nicht, wenn der Satz
+ * des Bildmodells selbst eine Person nennt, die im Bild ist (describesPerson,
+ * sentinel-text-rules.ts). Dann laeuft die Bewertung weiter wie bei einem
+ * auffaelligen Bild: bei einer Person mit Tracker, Nahaufnahme und Abgleich,
+ * bei einem Fahrzeug mit dem Kennzeichen-Abgleich und dem Alarm.
  * Mit Knopf in Telegram (Aaron entscheidet): Scheinwerfer, Sirene, neues Bild.
  * Nie automatisch: Tor oeffnen, Sirene, Licht, Netzwerk.
  *
@@ -131,6 +136,7 @@ import {
   type StartedInspection,
   type Verdict,
 } from "./sentinel-rules.js";
+import { describesPerson } from "./sentinel-text-rules.js";
 import {
   activeCleared,
   clearedTitle,
@@ -170,6 +176,9 @@ const PROMPT =
   "Einbruchsspuren, Feuer oder Rauch, ein Unfall, jemand im Wasser. Nicht auffällig: Tiere, Schatten, Regen, Insekten, Spiegelungen, leere Szene, " +
   "Fahrzeuge auf einer öffentlichen Straße im Hintergrund. " +
   'Antworte nur mit JSON: {"auffaellig": true|false, "was": "ein Satz auf Deutsch, was zu sehen ist", "dringlichkeit": "niedrig"|"mittel"|"hoch"}';
+
+/** Zusatzzeile im Alarm: Das Bildmodell meldet „unauffaellig“, nennt im Satz aber eine Person (describesPerson). */
+const CALM_PERSON_NOTE = "Das Bildmodell nannte das Bild unauffällig, beschreibt aber eine Person.";
 
 const PERSON_PROMPT =
   "Nahaufnahme einer Überwachungskamera auf dem Gelände einer Wasserski- und Freizeitanlage, außerhalb der Öffnungszeit. " +
@@ -364,7 +373,9 @@ async function inspectCam(cam: NonNullable<ReturnType<typeof findCameraByRef>>, 
   if (!verdict.auffaellig) {
     const shots = extra ? await extra.shots : null;
     const look2 = shots ? secondLookResult(shots.map(trackerCount)) : null;
-    const calm = () => afterCalm({ isPerson, secondLook: look2, faceSeenAt: faceSeenAt(cam.name), triggerAt: at });
+    // Der Satz zaehlt mit: Beschreibt das Bildmodell selbst eine Person, ist „unauffaellig“ nicht endgueltig.
+    const named = describesPerson(verdict.was);
+    const calm = () => afterCalm({ isPerson, secondLook: look2, faceSeenAt: faceSeenAt(cam.name), triggerAt: at, describesPerson: named });
     let next = calm();
     // Bei einer Person wartet „unauffaellig“ auf ein Gesichts-Ereignis der
     // Kamera (die Gesichtserkennung meldet einige Sekunden nach dem Ausloeser).
@@ -379,9 +390,10 @@ async function inspectCam(cam: NonNullable<ReturnType<typeof findCameraByRef>>, 
       return "unauffaellig";
     }
     // Nachts und der Tracker sieht jemanden (oder konnte nicht jedes Bild
-    // pruefen) oder die Gesichtserkennung hat an der Kamera ein Gesicht
-    // gefunden: Die Bewertung laeuft mit dem Bild weiter, auf dem der Tracker
-    // die Person sieht, sonst mit dem ersten.
+    // pruefen), die Gesichtserkennung hat an der Kamera ein Gesicht gefunden
+    // oder der Satz des Bildmodells nennt selbst eine Person: Die Bewertung
+    // laeuft mit dem Bild weiter, auf dem der Tracker die Person sieht, sonst
+    // mit dem ersten.
     const shot = shots?.[next.then === "tracker" ? next.shot : 0] ?? null;
     if (shot) {
       if (shot.jpeg) first = shot.jpeg;
@@ -392,19 +404,25 @@ async function inspectCam(cam: NonNullable<ReturnType<typeof findCameraByRef>>, 
         `Wächter: ${cam.name} (${title}): Bildmodell unauffällig (${verdict.was}), Tracker sieht ${shot?.boxes?.length ?? 0} Person(en) ` +
           `auf Bild ${next.shot + 1} von ${shots?.length ?? 0} – Bewertung läuft weiter`
       );
-      notes.push("Das Bildmodell sah zuerst niemanden, der Tracker schon.");
+      notes.push(named ? CALM_PERSON_NOTE : "Das Bildmodell sah zuerst niemanden, der Tracker schon.");
       improveCount("camera", "sentinel_second_look_person");
     } else if (next.then === "gesicht") {
       log(`Wächter: ${cam.name} (${title}): Bildmodell unauffällig (${verdict.was}), die Gesichtserkennung hat aber ein Gesicht gefunden – Bewertung läuft weiter`);
-      notes.push("Das Bildmodell sah niemanden, die Gesichtserkennung hat aber ein Gesicht gefunden.");
+      notes.push(named ? CALM_PERSON_NOTE : "Das Bildmodell sah niemanden, die Gesichtserkennung hat aber ein Gesicht gefunden.");
       improveCount("camera", "sentinel_calm_face");
-    } else {
+    } else if (next.then === "offen") {
       log(`Wächter: ${cam.name} (${title}): Bildmodell unauffällig (${verdict.was}), Tracker konnte nicht jedes Bild prüfen – Bewertung läuft weiter`);
-      notes.push("Das Bildmodell sah niemanden, der Tracker konnte das nicht bestätigen.");
+      notes.push(named ? CALM_PERSON_NOTE : "Das Bildmodell sah niemanden, der Tracker konnte das nicht bestätigen.");
       improveCount("camera", "sentinel_second_look_offen");
+    } else {
+      // Nur der Satz haelt die Bewertung am Laufen: Vorher endete sie hier als „unauffaellig“.
+      log(`Wächter: ${cam.name} (${title}): Bildmodell unauffällig (${verdict.was}), beschreibt aber eine Person – Bewertung läuft weiter`);
+      notes.push(CALM_PERSON_NOTE);
+      improve("camera", "sentinel_calm_person_text", { camera: cam.name, trigger: title });
     }
-    verdict = { ...verdict, auffaellig: true, was: `Personen-Signal der Kamera; Bildmodell zuerst: ${verdict.was}` };
-    SENTINEL.lastVerdict = `${cam.name}: zweiter Blick – ${verdict.was}`;
+    // Der Alarmtext: Nennt der Satz die Person selbst, bleibt er stehen.
+    verdict = { ...verdict, auffaellig: true, was: named ? verdict.was : `Personen-Signal der Kamera; Bildmodell zuerst: ${verdict.was}` };
+    SENTINEL.lastVerdict = `${cam.name}: ${next.then === "beschreibung" ? "Bildmodell beschreibt eine Person" : "zweiter Blick"} – ${verdict.was}`;
   }
   // Fahrzeug: kurz auf die Kennzeichen-Erkennung warten. Genehmigt → kein Alarm.
   if (/^VEHICLE\b/.test(title)) {
