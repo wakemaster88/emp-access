@@ -140,7 +140,7 @@ test("Nahaufnahme ohne Person: entwarnt nicht gegen Gesicht oder (nachts) Tracke
 
 test("„Unauffällig“ ist bei einer Person nicht endgültig, wenn die Gesichtserkennung ein Gesicht gemeldet hat", () => {
   const T = 5_000_000;
-  const base = { isPerson: true, secondLook: "leer" as const, faceSeenAt: null as number | null, triggerAt: T };
+  const base = { isPerson: true, secondLook: "leer" as const, faceSeenAt: null as number | null, triggerAt: T, describesPerson: false };
   // Nachts: drei leere Bilder und kein Gesicht – es bleibt bei „unauffällig“.
   assert.deepEqual(afterCalm(base), { then: "unauffaellig" });
   // Gesicht 5 s nach dem Ausloeser: weiter bewerten.
@@ -157,6 +157,24 @@ test("„Unauffällig“ ist bei einer Person nicht endgültig, wenn die Gesicht
   assert.deepEqual(afterCalm({ ...base, secondLook: "offen", faceSeenAt: T + 1_000 }), { then: "gesicht" });
   // Fahrzeug: ein Gesicht aendert am „unauffällig“ nichts.
   assert.deepEqual(afterCalm({ ...base, isPerson: false, secondLook: null, faceSeenAt: T }), { then: "unauffaellig" });
+});
+
+test("„Unauffällig“ ist nicht endgültig, wenn der Satz des Bildmodells selbst eine Person nennt", () => {
+  const T = 5_000_000;
+  const base = { isPerson: true, secondLook: null as number | "leer" | "offen" | null, faceSeenAt: null as number | null, triggerAt: T, describesPerson: true };
+  // Am Tag, Personen-Signal: weiter bewerten.
+  assert.deepEqual(afterCalm(base), { then: "beschreibung" });
+  // Nachts nach drei leeren Tracker-Bildern ebenso: Der Tracker prueft danach noch einmal (trackerVeto).
+  assert.deepEqual(afterCalm({ ...base, secondLook: "leer" }), { then: "beschreibung" });
+  // Fahrzeug-Signal, zu jeder Stunde: Der Satz gilt auch dort.
+  assert.deepEqual(afterCalm({ ...base, isPerson: false }), { then: "beschreibung" });
+  // Belegt schon etwas anderes die Person, bleibt es bei diesem Grund: Der Satz war dann nicht entscheidend.
+  assert.deepEqual(afterCalm({ ...base, secondLook: 1 }), { then: "tracker", shot: 1 });
+  assert.deepEqual(afterCalm({ ...base, faceSeenAt: T + 2_000 }), { then: "gesicht" });
+  assert.deepEqual(afterCalm({ ...base, secondLook: "offen" }), { then: "offen" });
+  // Ohne Person im Satz aendert sich nichts.
+  assert.deepEqual(afterCalm({ ...base, describesPerson: false }), { then: "unauffaellig" });
+  assert.deepEqual(afterCalm({ ...base, isPerson: false, describesPerson: false }), { then: "unauffaellig" });
 });
 
 test("alarmView: Nahaufnahme ohne Person lässt Text und Bild der Übersicht stehen", () => {

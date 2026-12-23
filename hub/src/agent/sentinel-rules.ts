@@ -594,7 +594,9 @@ export type CalmNext =
   /** Weiter mit dem ersten Bild: Die Gesichtserkennung hat an der Kamera ein Gesicht gefunden. */
   | { then: "gesicht" }
   /** Weiter mit dem ersten Bild: Der Tracker konnte nicht jedes Bild des zweiten Blicks pruefen. */
-  | { then: "offen" };
+  | { then: "offen" }
+  /** Weiter mit dem ersten Bild: Der Satz des Bildmodells nennt selbst eine Person. */
+  | { then: "beschreibung" };
 
 /**
  * Ist „unauffaellig“ endgueltig? Bei einem PERSON-Ausloeser nicht, wenn etwas
@@ -603,16 +605,26 @@ export type CalmNext =
  * seit FACE_PRESENCE_LEAD_MS vor dem Ausloeser, bekannt oder unbekannt. Dann
  * laeuft die Bewertung weiter. Konnte der Tracker nachts nicht jedes Bild
  * pruefen, ebenfalls. `secondLook` = null: kein zweiter Blick (Tag, Fahrzeug).
+ *
+ * Bei jedem Ausloeser, auch einem Fahrzeug, und zu jeder Stunde ist es nicht
+ * endgueltig, wenn der Satz des Bildmodells selbst eine Person nennt
+ * (describesPerson, sentinel-text-rules.ts): Das Modell setzt gelegentlich
+ * „auffaellig“: false und beschreibt trotzdem jemanden am Zaun. „beschreibung“
+ * kommt nur heraus, wenn nichts anderes die Bewertung weiterlaufen laesst. So
+ * zaehlt der Zaehler dazu genau die Faelle, die sonst „unauffaellig“ endeten.
  */
 export function afterCalm(ctx: {
   isPerson: boolean;
   secondLook: number | "leer" | "offen" | null;
   faceSeenAt: number | null;
   triggerAt: number;
+  /** Der Satz des Bildmodells nennt eine Person, die im Bild ist. */
+  describesPerson: boolean;
 }): CalmNext {
   if (typeof ctx.secondLook === "number") return { then: "tracker", shot: ctx.secondLook };
   if (ctx.isPerson && faceSince(ctx.faceSeenAt, ctx.triggerAt)) return { then: "gesicht" };
   if (ctx.secondLook === "offen") return { then: "offen" };
+  if (ctx.describesPerson) return { then: "beschreibung" };
   return { then: "unauffaellig" };
 }
 
